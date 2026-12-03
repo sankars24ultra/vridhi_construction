@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownLeft, BadgeCheck, ChevronLeft, ChevronRight, Clock3, Download, History, MinusCircle, Package, Plus, Search, Truck } from 'lucide-react'
+import { ArrowDownLeft, BadgeCheck, Clock3, Download, History, MinusCircle, Package, Plus, Search, Truck } from 'lucide-react'
 import { api, type InventoryRow, type Project } from '../../lib/api'
 import { dateLabel, todayISO } from '../../lib/format'
 import { EmptyState, FormActions, Kpi, MutationError, PageTitle, PanelHeading, QueryError } from '../../components/ui'
 import { ExportHeader } from '../../components/ExportHeader'
+import { PaginationControls } from '../../components/PageNumberInput'
 import { ModalFrame } from '../../components/ModalFrame'
 
 interface InventoryProps {
@@ -282,7 +283,7 @@ export function Inventory({ project, projectId, canWrite, canReceive = canWrite,
                             disabled={isFullyConsumed}
                             onClick={() => setReceiveModalItem(row.item)}
                           >
-                            <Truck size={12} />
+                            <Truck size={16} />
                             Receive
                           </button>}
                           {canUse && <button
@@ -292,7 +293,7 @@ export function Inventory({ project, projectId, canWrite, canReceive = canWrite,
                             disabled={available <= 0}
                             onClick={() => setIssueModalItem(row)}
                           >
-                            <MinusCircle size={12} />
+                            <MinusCircle size={16} />
                             Use
                           </button>}
                           <button
@@ -301,7 +302,7 @@ export function Inventory({ project, projectId, canWrite, canReceive = canWrite,
                             title="View chronological stock movements"
                             onClick={() => setHistoryTarget(row.item)}
                           >
-                            <History size={12} />
+                            <History size={16} />
                           </button>
                         </div>
                       </td>
@@ -344,29 +345,7 @@ export function Inventory({ project, projectId, canWrite, canReceive = canWrite,
           <span>
             {totalFiltered ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, totalFiltered)} of ${totalFiltered}` : '0 of 0'}
           </span>
-          <div className="register-page-controls">
-            <button
-              className="icon-button"
-              title="Previous page"
-              aria-label="Previous page"
-              disabled={currentPage <= 1}
-              onClick={() => setPage(prev => Math.max(1, prev - 1))}
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <span>
-              Page {currentPage} of {totalPages}
-            </span>
-            <button
-              className="icon-button"
-              title="Next page"
-              aria-label="Next page"
-              disabled={currentPage >= totalPages}
-              onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
+          <PaginationControls page={currentPage} pages={totalPages} onPageChange={setPage} label="Materials" />
         </div>
       </section>
 
@@ -791,27 +770,7 @@ function InventoryLedgerHistory({
         <span>
           {transactions.length ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, transactions.length)} of ${transactions.length}` : '0 of 0'}
         </span>
-        <div className="register-page-controls">
-          <button
-            className="icon-button"
-            title="Previous page"
-            aria-label="Previous page"
-            disabled={query.isLoading || currentPage <= 1}
-            onClick={() => setPage(Math.max(1, currentPage - 1))}
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span>Page {currentPage} of {totalPages}</span>
-          <button
-            className="icon-button"
-            title="Next page"
-            aria-label="Next page"
-            disabled={query.isLoading || currentPage >= totalPages}
-            onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
+        <PaginationControls page={currentPage} pages={totalPages} disabled={query.isLoading} onPageChange={setPage} label="Stock movements" />
       </div>
     </div>
   )

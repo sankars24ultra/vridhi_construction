@@ -18,8 +18,9 @@ access is the straightforward administrative path.
 8. Configure team memberships and module permissions in Users.
 
 Approved budget is the spending baseline; contract value is client-side value.
-They are not interchangeable. Supported plan types are PDF, PNG, JPG/JPEG and
-DOCX, with a 10 MB configured limit. An initial file is optional.
+They are not interchangeable. Plan files support PDF, DOCX and image formats,
+with a 10 MB configured limit. An initial file is optional. Images are downloaded
+as attachments; support for selecting an image format depends on the browser and OS.
 
 ## B. Change project status
 

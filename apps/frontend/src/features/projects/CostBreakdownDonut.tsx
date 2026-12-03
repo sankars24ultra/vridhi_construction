@@ -122,6 +122,7 @@ export function CostBreakdownDonut({ dash }: { dash?: Dashboard }) {
           </span>
         ))}
       </div>
+      <div className="cost-breakdown-total"><span>Total recorded cost</span><strong>{dash ? currency(dash.actual_cost, dash.currency) : '—'}</strong></div>
     </div>
   )
 }

@@ -16,11 +16,11 @@ from app.security import current_user, require_csrf, require_permission, require
 from app.services.common import add_audit
 
 router = APIRouter()
-MODULES = {"overview": "Overview", "procurement": "Procurement", "inventory": "Inventory", "cashflow": "Cash flow", "labor": "Labor and Wages", "audit": "Audit Log"}
+MODULES = {"overview": "Overview", "site_diary": "Daily site diary", "procurement": "Procurement", "inventory": "Inventory", "cashflow": "Cash flow", "labor": "Labor and Wages", "audit": "Audit Log"}
 
 
 class ActivityCreate(BaseModel):
-    module: Literal["overview", "procurement", "inventory", "cashflow", "labor", "audit"]
+    module: Literal["overview", "site_diary", "procurement", "inventory", "cashflow", "labor", "audit"]
     activity: Literal["visit", "export"]
 
 
@@ -31,9 +31,8 @@ async def record_activity(payload: ActivityCreate, request: Request, project: Pr
         from app.models import ProjectMembership
 
         membership = await db.scalar(select(ProjectMembership).where(ProjectMembership.project_id == project.id, ProjectMembership.user_id == user.id))
-        permission = (user.global_permissions or {}).get(payload.module, {}) if user.global_access else {}
-        if membership and membership.permissions and payload.module in membership.permissions:
-            permission = membership.permissions[payload.module]
+        from app.security import project_permission_profiles
+        permission = project_permission_profiles(user, membership).get(payload.module, {})
         if payload.module == "audit":
             permission = {"read": {"export_report": True}} if user.global_access else user.audit_permissions or {}
         if not permission.get("read", {}).get("export_report", False):

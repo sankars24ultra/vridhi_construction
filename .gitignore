@@ -1,22 +1,43 @@
+# Environment and secrets
 .env
 .env.*
 !.env.example
-.DS_Store
+
+# Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.coverage
+htmlcov/
+
+# JavaScript and build output
 node_modules/
 dist/
+dist-ssr/
+*.tsbuildinfo
 coverage/
-.coverage
+.vercel/
+
+# Runtime data and backups
 data/uploads/*
 !data/uploads/.gitkeep
+data/logs/
+data/backups/*.backup
+data/backups/*.dump
 *.dump
 *.backup
-data/logs/
+
+# Logs
+*.log
+logs/
+
+# Local tools and editor files
 .run/
 .tools/
-vridhi_groups/construction/apps/backend/.venv/
+.vscode/
+.idea/
+.DS_Store

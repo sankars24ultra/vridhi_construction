@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { QueryError } from '../../components/ui'
-import { ArrowUpRight, BriefcaseBusiness, Check, CircleX, Clock3, Pause, ShieldCheck } from 'lucide-react'
+import { PaginationControls } from '../../components/PageNumberInput'
+import { ArrowUpRight, BriefcaseBusiness, Check, CircleX, Clock3, Info, Pause, ShieldCheck } from 'lucide-react'
 import { Eye, EyeOff } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import type { Page, Project } from '../../lib/api'
@@ -28,28 +29,23 @@ export function ProjectChooser({ data, loading, onSelect, onCreate, canCreate }:
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [search, setSearch] = useState('')
-  const listing = useQuery({ queryKey: ['projects', 'directory', scope, page, pageSize, search], queryFn: () => api.projectPage(scope, page, pageSize, search) })
+  const [status, setStatus] = useState('')
+  const listing = useQuery({ queryKey: ['projects', 'directory', scope, page, pageSize, search, status], queryFn: () => api.projectPage(scope, page, pageSize, search, status) })
+  const summary = useQuery({ queryKey: ['projects', 'directory-counts', scope, search], queryFn: () => api.projectPage(scope, 1, 1, search), enabled: Boolean(status) })
   const projects = listing.data?.items || []
   const total = listing.data?.total || 0
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
   const count = (archived: boolean) => data?.items.filter(project => Boolean(project.archived_at) === archived).length || 0
-  const groups = [
-    { status: 'Planning', icon: '◷' },
-    { status: 'Active', icon: '↗' },
-    { status: 'On Hold', icon: 'Ⅱ' },
-    { status: 'Completed', icon: '✓' },
-    { status: 'Cancelled', icon: '×' },
-  ].filter(group => scope === 'current' || ARCHIVABLE_STATUSES.includes(group.status))
+  const statuses = ['Planning', 'Active', 'On Hold', 'Completed', 'Cancelled'].filter(value => scope === 'current' || ARCHIVABLE_STATUSES.includes(value))
+  const summaryProjects = data?.items.filter(project => Boolean(project.archived_at) === (scope === 'archived') && project.name.toLowerCase().includes(search.trim().toLowerCase())) || []
   return <><div className="page-heading"><div><h1>Projects Dashboard</h1><p>Select a project to open its dashboard and operational modules.</p></div>{scope === 'current' && <button className="button-primary" disabled={!canCreate} title={!canCreate ? 'Dashboard New Project permission is required' : undefined} onClick={onCreate}><span aria-hidden="true">＋</span>New project</button>}</div>
-    <div className="cashbook-tabs project-directory-tabs" role="tablist" aria-label="Project archive scope">{(['current', 'archived'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={scope === value} className={scope === value ? 'selected' : ''} onClick={() => { setScope(value); setPage(1) }}>{value === 'current' ? 'Current Projects' : 'Archived Projects'} ({count(value === 'archived')})</button>)}</div>
-    <div className="project-directory-tools">
-      <p className="project-directory-hint">{scope === 'archived' ? 'Archived projects are read-only. Their approved profit / loss remains in Company Cashbook.' : 'All non-archived projects, including On Hold, Completed and Cancelled.'}</p>
-      <input aria-label="Search projects" placeholder="Search project name" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} />
-    </div>
+    <div className="cashbook-tabs project-directory-tabs" role="tablist" aria-label="Project archive scope">{(['current', 'archived'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={scope === value} className={scope === value ? 'selected' : ''} onClick={() => { setScope(value); setStatus(''); setPage(1) }}>{value === 'current' ? 'Current Projects' : 'Archived Projects'} ({count(value === 'archived')})</button>)}</div>
     <QueryError error={listing.error} onRetry={() => void listing.refetch()} />
-    {loading || listing.isLoading ? <div className="loading-line" /> : <><PortfolioKpis projects={projects} counts={listing.data?.status_counts} archived={scope === 'archived'} /><div className="project-sections" role="tabpanel">{groups.map(group => {
-    const entries = projects.filter(project => project.status === group.status)
-    return <section className="portfolio-section" key={group.status}><h2 className="portfolio-heading"><span className={`portfolio-status-glyph ${statusClass(group.status)}`}>{group.icon}</span>{group.status}<span className="portfolio-count">{entries.length} project{entries.length === 1 ? '' : 's'} on this page</span></h2>{entries.length ? <div className="project-grid">{entries.map(project => <button className="project-card" key={project.id} onClick={() => onSelect(project.id)}><div className="project-card-top"><strong>{project.name}</strong><span className={`status-pill ${statusClass(project.status)}`}>{project.status}</span></div><p className="project-location">{project.location}{project.status === 'On Hold' && project.hold_reason ? ` · ${project.hold_reason}` : ''}</p><div className="project-card-metrics"><div><small>Contract</small><strong>{currency(project.contract_value, project.currency)}</strong></div><div><small>Actual cost</small><strong>{currency(project.actual_cost, project.currency)}</strong></div></div>{project.archived_at && <p className="project-archived-label">Archived · Read-only</p>}</button>)}</div> : <div className="portfolio-empty">No matching projects in this status on this page.</div>}</section>
-  })}</div><div className="register-pagination"><label>Rows <select aria-label="Projects per page" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1) }}>{[10, 25, 50, 100].map(size => <option key={size}>{size}</option>)}</select></label><span>{total} projects · Page {page} of {Math.max(1, Math.ceil(total / pageSize))}</span><div><button className="button-secondary" disabled={page === 1 || listing.isFetching} onClick={() => setPage(page - 1)}>Previous</button><button className="button-secondary" disabled={page * pageSize >= total || listing.isFetching} onClick={() => setPage(page + 1)}>Next</button></div></div></>}</>
+    {!loading && !listing.isLoading && <PortfolioKpis projects={summaryProjects} counts={status ? summary.data?.status_counts : listing.data?.status_counts} archived={scope === 'archived'} />}
+    <div className="project-status-toolbar"><div className="cashbook-tabs project-status-tabs" role="tablist" aria-label="Project status">{['', ...statuses].map(value => <button key={value || 'all'} type="button" role="tab" aria-selected={status === value} className={status === value ? 'selected' : ''} onClick={() => { setStatus(value); setPage(1) }}>{value || 'All'}</button>)}</div><button type="button" className="project-status-info" data-tooltip={scope === 'archived' ? 'Archived projects are read-only. Their approved profit / loss remains in Company Cashbook.' : 'All non-archived projects, including On Hold, Completed and Cancelled.'} aria-label={scope === 'archived' ? 'Archived projects are read-only. Their approved profit / loss remains in Company Cashbook.' : 'All non-archived projects, including On Hold, Completed and Cancelled.'}><Info size={17} aria-hidden="true" /></button><input className="project-status-search" aria-label="Search projects" placeholder="Search project name" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} /></div>
+    {loading || listing.isLoading ? <div className="loading-line" /> : <>
+      <div className="project-sections" role="tabpanel"><section className="portfolio-section">{projects.length ? <div className="project-grid">{projects.map(project => <button className="project-card" key={project.id} onClick={() => onSelect(project.id)}><div className="project-card-top"><strong>{project.name}</strong><span className={`status-pill ${statusClass(project.status)}`}>{project.status}</span></div><p className="project-location">{project.location}{project.status === 'On Hold' && project.hold_reason ? ` · ${project.hold_reason}` : ''}</p><div className="project-card-metrics"><div><small>Contract</small><strong>{currency(project.contract_value, project.currency)}</strong></div><div><small>Actual cost</small><strong>{currency(project.actual_cost, project.currency)}</strong></div></div>{project.archived_at && <p className="project-archived-label">Archived · Read-only</p>}</button>)}</div> : <div className="portfolio-empty">No matching projects.</div>}</section></div>
+      <div className="register-pagination"><label>Rows <select aria-label="Projects per page" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1) }}>{[10, 25, 50, 100].map(size => <option key={size}>{size}</option>)}</select></label><span>{total} projects</span><PaginationControls page={page} pages={pageCount} disabled={listing.isFetching} onPageChange={setPage} label="Projects" /></div></>}</>
 }
 
 const ARCHIVABLE_STATUSES = ['Completed', 'Cancelled']

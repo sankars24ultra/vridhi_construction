@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownLeft, ArrowUpRight, ArrowUpDown, Ban, BanknoteArrowDown, Calculator, CalendarArrowDown, CalendarArrowUp, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleCheck, FolderPlus, CircleHelp, ClipboardCheck, Download, Eye, FilterX, History, HandCoins, Info, ListFilter, ListPlus, Plus, RefreshCw, Search, Sunrise, Tags, UserCheck, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ArrowUpDown, Ban, BanknoteArrowDown, Calculator, CalendarArrowDown, CalendarArrowUp, CalendarRange, ChevronDown, ChevronUp, CircleCheck, FolderPlus, CircleHelp, ClipboardCheck, Download, Eye, FilterX, History, HandCoins, Info, ListFilter, ListPlus, Plus, RefreshCw, Search, Sunrise, Tags, UserCheck, Wallet } from 'lucide-react'
+import { PaginationControls } from '../../components/PageNumberInput'
 import { api, ApiError } from '../../lib/api'
 import { cashKinds, cashCategories, cashActivityLabel, cashAmount as amount, type CashKind, type CashFilters, type CashInput, type CashbookData, type ApprovalInput, type CashOption, type CashOptionInput, type BorrowingInput, type CashHistory, type CashbookPage, type CashActivityRecord } from '../../lib/cashbook'
 import { EmptyState, FormActions, Kpi, MutationError, PageTitle, PanelHeading, QueryError } from '../../components/ui'
@@ -545,7 +546,7 @@ function ActivityRecord({ data }: { data: CashActivityRecord }) {
 
 function Pager({ page, size, total, busy, setPage, setSize, sizes = [10, 20, 50, 100], rowsLabel = 'Cashbook rows per page' }: { page: number; size: number; total: number; busy: boolean; setPage: (page: number) => void; setSize?: (size: number) => void; sizes?: number[]; rowsLabel?: string }) {
   const pages = Math.max(1, Math.ceil(total / size))
-  return <div className="register-pagination">{setSize && <label>Rows <select aria-label={rowsLabel} value={size} onChange={event => setSize(Number(event.target.value))}>{sizes.map(value => <option key={value}>{value}</option>)}</select></label>}<span>{total} records · Page {page} of {pages}</span><div className="row-actions"><button className="icon-button" aria-label="Previous page" disabled={busy || page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={16} /></button><button className="icon-button" aria-label="Next page" disabled={busy || page >= pages} onClick={() => setPage(page + 1)}><ChevronRight size={16} /></button></div></div>
+  return <div className="register-pagination">{setSize && <label>Rows <select aria-label={rowsLabel} value={size} onChange={event => setSize(Number(event.target.value))}>{sizes.map(value => <option key={value}>{value}</option>)}</select></label>}<span>{total} records</span><PaginationControls page={page} pages={pages} disabled={busy} onPageChange={setPage} label="Cashbook records" /></div>
 }
 
 const historyLabels: Record<string, string> = { kind: 'financial behavior', custom_category: 'category', category: 'transaction type', option_type: 'added', parent: 'under category', first_type: 'first transaction type', backup_created_at: 'backup made', backup_created_by: 'backup made by', safety_backup: 'safety copy', passphrase_changed: 'passphrase changed', documents: 'documents', rows: 'rows' }

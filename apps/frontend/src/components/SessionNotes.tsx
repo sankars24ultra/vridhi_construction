@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { NotebookPen, PanelRightClose, Trash2 } from 'lucide-react'
+import { NotebookPen, NotebookTabs, PanelRightClose, Trash2 } from 'lucide-react'
 import { ModalFrame } from './ModalFrame'
 
 const storageKey = (userId: string) => `vridhi-session-notes:${userId}`
@@ -78,9 +78,9 @@ export function SessionNotes({ userId }: { userId: string }) {
     return () => document.removeEventListener('keydown', onEscape)
   }, [open, confirmClear, userId])
   return <>
-    <span className="row-action-tooltip user-badge-tooltip" data-tooltip="Notes">
-      <button ref={trigger} type="button" className="icon-button session-notes-trigger" aria-label="Notes" aria-expanded={open} aria-controls="session-notes-panel" onClick={() => toggle(!open)}>
-        <NotebookPen size={17} />{text.trim() && <span className="session-notes-indicator" aria-label="Notes contain text" />}
+    <span className="row-action-tooltip user-badge-tooltip" data-tooltip={open ? 'Close notes' : 'Open notes'}>
+      <button ref={trigger} type="button" className="icon-button session-notes-trigger" aria-label={open ? 'Close notes' : 'Open notes'} aria-expanded={open} aria-controls="session-notes-panel" onClick={() => toggle(!open)}>
+        {open ? <NotebookTabs size={17} /> : <NotebookPen size={17} />}{text.trim() && <span className="session-notes-indicator" aria-label="Notes contain text" />}
       </button>
     </span>
     {open && <aside ref={panel} id="session-notes-panel" className="session-notes" aria-label="Personal notes" style={{ '--session-notes-width': `${panelWidth}px` } as CSSProperties}>

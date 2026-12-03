@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronDown, ClipboardList, DatabaseBackup, HardHat, Landmark, LayoutDashboard, LogOut, Package, Users, Wallet } from 'lucide-react'
+import { Banknote, BookOpenText, BriefcaseBusiness, CalendarDays, Check, ChevronDown, ClipboardList, DatabaseBackup, HardHat, Landmark, LayoutDashboard, LogOut, Package, Users, Wallet } from 'lucide-react'
 import { api, type AuditModule, type PurchaseOrder } from './lib/api'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Sun, Moon } from 'lucide-react'
 import { statusClass } from './lib/format'
 import { Login, ProjectChooser } from './features/projects/ProjectViews'
 import { Overview, ProjectForm } from './features/projects/Overview'
+import { SiteDiary } from './features/projects/SiteDiary'
 import { Procurement, PaymentHistory, POForm, PaymentForm } from './features/procurement/Procurement'
 import { Inventory } from './features/inventory/Inventory'
 import { Billing, BillingForm } from './features/billing/Billing'
@@ -22,8 +23,7 @@ import type { View, Modal } from './lib/types'
 import vridhiLogo from '../../../images/logo-transparent.png'
 
 const workspaceLocationKey = 'vridhi-workspace-location'
-const validViews: View[] = ['projects', 'dashboard', 'procurement', 'inventory', 'cash-flow', 'labor-wages', 'users', 'audit', 'company-cashbook', 'company-audit', 'backup']
-
+const validViews: View[] = ['projects', 'dashboard', 'site-diary', 'procurement', 'inventory', 'cash-flow', 'labor-wages', 'users', 'audit', 'company-cashbook', 'company-audit', 'backup']
 function readWorkspaceLocation(): { projectId: string; view: View } {
   try {
     const saved = JSON.parse(sessionStorage.getItem(workspaceLocationKey) || '{}') as { projectId?: unknown; view?: unknown }
@@ -130,9 +130,9 @@ export default function App() {
     if (selectedProject?.archived_at && action !== 'archive_project') return false
     return permission.write.mode === 'all' || !action || permission.write.actions[action] === true
   }
-  const firstPermittedView: View = canRead('overview') ? 'dashboard' : canRead('procurement') ? 'procurement' : canRead('inventory') ? 'inventory' : canRead('cashflow') ? 'cash-flow' : canRead('labor') ? 'labor-wages' : 'projects'
+  const firstPermittedView: View = canRead('overview') ? 'dashboard' : canRead('site_diary') ? 'site-diary' : canRead('procurement') ? 'procurement' : canRead('inventory') ? 'inventory' : canRead('cashflow') ? 'cash-flow' : canRead('labor') ? 'labor-wages' : 'projects'
   useEffect(() => {
-    const modules: Partial<Record<View, AuditModule>> = { dashboard: 'overview', procurement: 'procurement', inventory: 'inventory', 'cash-flow': 'cashflow', 'labor-wages': 'labor', audit: 'audit' }
+    const modules: Partial<Record<View, AuditModule>> = { dashboard: 'overview', 'site-diary': 'site_diary', procurement: 'procurement', inventory: 'inventory', 'cash-flow': 'cashflow', 'labor-wages': 'labor', audit: 'audit' }
     const module = modules[view]
     if (!me.data || !projectId || !selectedProject || !module || !(module === 'audit' ? canAccessAudit : selectedProject.permissions?.[module]?.access === 'allow')) {
       lastActivity.current = ''
@@ -165,16 +165,17 @@ export default function App() {
       } else if (firstPermittedView !== 'projects') setView(firstPermittedView)
       return
     }
-    if (view === 'dashboard' && !canRead('overview') || view === 'procurement' && !canRead('procurement') || view === 'inventory' && !canRead('inventory') || view === 'cash-flow' && !canRead('cashflow') || view === 'labor-wages' && !canRead('labor') || view === 'audit' && (!selectedProject || !canAccessAudit)) setView(firstPermittedView)
+    if (view === 'dashboard' && !canRead('overview') || view === 'site-diary' && !canRead('site_diary') || view === 'procurement' && !canRead('procurement') || view === 'inventory' && !canRead('inventory') || view === 'cash-flow' && !canRead('cashflow') || view === 'labor-wages' && !canRead('labor') || view === 'audit' && (!selectedProject || !canAccessAudit)) setView(firstPermittedView)
   }, [view, me.data, me.isSuccess, firstPermittedView, projectId, selectedProject, canAccessUsers, canAccessCashbook, canAccessCompanyAudit, canAccessBackup, canAccessDashboard, projects.isSuccess, projects.data])
   const login = useMutation({ mutationFn: () => api.login(identity, password, csrf), onSuccess: async result => { setLoginCsrf(result.csrf_token); setPassword(''); queryClient.setQueryData(['me'], await api.me()); await queryClient.invalidateQueries({ queryKey: ['projects'] }) } })
   const logout = useMutation({ mutationFn: () => api.logout(csrf), onSuccess: async () => { if (me.data) clearSessionNotes(me.data.id); setLoginCsrf(''); setMyDetailsOpen(false); queryClient.clear(); setSelectedProjectId(''); setView('projects'); try { sessionStorage.removeItem(workspaceLocationKey) } catch { /* Storage can be unavailable in private contexts. */ } await queryClient.invalidateQueries({ queryKey: ['bootstrap'] }) } })
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 3200); return () => window.clearTimeout(timer) }, [toast])
-  if (bootstrap.isLoading || (bootstrap.data?.authenticated && me.isLoading)) return <div className="boot-screen"><div className="brand-mark"><HardHat size={22} /></div><span>Opening Vridhi workspace</span></div>
+  if (bootstrap.isLoading || (bootstrap.data?.authenticated && me.isLoading)) return <div className="boot-screen"><div className="brand-mark"><HardHat size={22} /></div><span>Opening workspace</span></div>
   if (bootstrap.error && !csrf) return <div className="boot-screen"><div className="brand-mark"><HardHat size={22} /></div><strong>Local API is unavailable</strong><span>Start FastAPI and PostgreSQL, then reload this page.</span><button className="button-secondary" onClick={() => void bootstrap.refetch()}>Retry connection</button></div>
   if (!me.data) return <Login darkMode={darkMode} identity={identity} password={password} setIdentity={setIdentity} setPassword={setPassword} csrf={csrf} error={login.error} pending={login.isPending} onSubmit={event => { event.preventDefault(); login.mutate() }} />
   const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = canAccessDashboard ? [{ id: 'projects', label: 'Projects', icon: BriefcaseBusiness }] : []
   if (projectId && projectCanRead('overview')) nav.push({ id: 'dashboard', label: 'Overview', icon: LayoutDashboard })
+  if (projectId && projectCanRead('site_diary')) nav.push({ id: 'site-diary', label: 'Daily site diary', icon: BookOpenText })
   if (projectId && projectCanRead('procurement')) nav.push({ id: 'procurement', label: 'Procurement', icon: ClipboardList })
   if (projectId && projectCanRead('inventory')) nav.push({ id: 'inventory', label: 'Inventory', icon: Package })
   if (projectId && projectCanRead('cashflow')) nav.push({ id: 'cash-flow', label: 'Cash flow', icon: Banknote })
@@ -194,6 +195,7 @@ export default function App() {
     <main className="main-area"><header className="topbar"><div className="breadcrumbs"><span>{view === 'company-cashbook' || view === 'company-audit' || view === 'backup' ? 'Company' : view === 'users' ? 'Account' : 'Projects'}</span><span className="crumb-divider">/</span><strong>{view === 'backup' ? 'Backup & Restore' : view === 'company-audit' ? 'Company Audit Log' : view === 'company-cashbook' ? 'Company Cashbook' : view === 'users' ? 'Users' : view === 'projects' ? 'All projects' : selectedProject?.name || 'Workspace'}</strong></div><div className="topbar-right"><button className="theme-toggle" type="button" role="switch" aria-label="Dark mode" aria-checked={darkMode} title={darkMode ? 'Switch to day mode' : 'Switch to dark mode'} onClick={() => setDarkMode(!darkMode)}><Sun size={14} aria-hidden="true" /><Moon size={14} aria-hidden="true" /><span className="theme-toggle-thumb" /></button><span className="today"><CalendarDays size={15} />{currentTime.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span><time className="workspace-clock" dateTime={currentTime.toISOString()} title="Local time">{currentTime.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</time><span className="top-divider" /><SessionNotes key={me.data.id} userId={me.data.id} /><span className="row-action-tooltip user-badge-tooltip" data-tooltip="My Details"><button type="button" className="top-avatar my-details-trigger" aria-label="My Details" aria-haspopup="dialog" onClick={() => { setProjectMenuOpen(false); setMyDetailsOpen(true) }}>{me.data.name.split(' ').map(part => part[0]).join('').slice(0, 2)}</button></span><button className="button-secondary top-logout" onClick={() => logout.mutate()} disabled={logout.isPending}><LogOut size={15} />Sign out</button></div></header><div className="page-content">{canAccessBackup && view !== 'backup' && <PendingBackupBanner csrf={csrf} />}{view === 'projects' || (!projectId && view !== 'users' && view !== 'company-cashbook' && view !== 'company-audit' && view !== 'backup') ? canAccessDashboard ? <ProjectChooser canCreate={canCreateProject} data={projects.data} loading={projects.isLoading} onSelect={id => { setSelectedProjectId(id); setView('dashboard') }} onCreate={() => { if (canCreateProject) setModal('project') }} /> : <div className="empty-state"><h2>Choose an assigned project</h2><p>Use the project selector to open the modules you can access. Contact an administrator if no projects are available.</p></div> : <>
       {view !== 'users' && view !== 'company-cashbook' && view !== 'company-audit' && view !== 'backup' && view !== 'dashboard' && selectedProject && <div className="project-context"><span>{selectedProject.location}</span><span className="context-divider">·</span><span className={`status-pill project-status-badge ${statusClass(selectedProject.status)}`} aria-label={`Project status: ${selectedProject.status}`}><span className={`status-dot ${statusClass(selectedProject.status)}`} aria-hidden="true" />{selectedProject.status}</span></div>}
       {view === 'dashboard' && projectId && projectCanRead('overview') && <Overview project={selectedProject} projectId={projectId} canViewCashbook={canAccessCashbook} canWrite={projectCanWrite('overview')} canArchive={projectCanWrite('overview', 'archive_project')} canQuickEntry={projectCanWrite('overview', 'quick_entry')} canUploadPlan={projectCanWrite('overview', 'upload_plan_document')} canUpdateStatus={projectCanWrite('overview', 'update_status')} canExport={selectedProject?.permissions?.overview?.read.export_report ?? true} onNavigate={setView} onNewPO={() => setModal('po')} onRecordReceipt={() => setModal('cash-receipt')} />}
+      {view === 'site-diary' && projectId && projectCanRead('site_diary') && <SiteDiary key={projectId} project={selectedProject} projectId={projectId} canAdd={projectCanWrite('site_diary', 'add_site_diary')} canExport={selectedProject?.permissions?.site_diary?.read.export_report === true} />}
       {view === 'procurement' && projectId && projectCanRead('procurement') && <Procurement project={selectedProject} projectId={projectId} canWrite={projectCanWrite('procurement')} canNew={projectCanWrite('procurement', 'new_purchase_order')} canEdit={projectCanWrite('procurement', 'new_purchase_order')} canPay={projectCanWrite('procurement', 'add_payment')} canExport={selectedProject?.permissions?.procurement?.read.export_report ?? true} search={search} setSearch={setSearch} onNew={() => { setSelectedOrder(null); setModal('po') }} onEdit={order => { setSelectedOrder(order); setModal('po') }} onPayment={order => { setSelectedOrder(order); setModal('payment') }} onHistory={order => setHistoryOrder(order)} />}
       {view === 'inventory' && projectId && projectCanRead('inventory') && <Inventory project={selectedProject} projectId={projectId} canWrite={projectCanWrite('inventory')} canReceive={projectCanWrite('inventory', 'receive_stock')} canUse={projectCanWrite('inventory', 'use_stock')} canExport={selectedProject?.permissions?.inventory?.read.export_report ?? true} search={search} setSearch={setSearch} csrf={csrf} />}
       {view === 'billing' && projectId && canRead('cashflow') && <Billing project={selectedProject} projectId={projectId} onNew={() => setModal('billing')} />}
@@ -212,6 +214,6 @@ export default function App() {
       {modal === 'billing' && projectId && <BillingForm projectId={projectId} csrf={csrf} onSaved={async () => { await queryClient.invalidateQueries({ queryKey: ['project', projectId] }); await queryClient.invalidateQueries({ queryKey: ['project', projectId, 'cash-flow'] }); setModal(null); setToast('Billing application submitted.') }} onCancel={() => setModal(null)} />}
       {modal === 'cash-receipt' && projectId && <CashReceiptForm projectId={projectId} csrf={csrf} onSaved={async () => { await queryClient.invalidateQueries({ queryKey: ['project', projectId, 'cash-flow'] }); await queryClient.invalidateQueries({ queryKey: ['project', projectId, 'billing-summary'] }); setModal(null); setToast('Client receipt recorded.') }} onCancel={() => setModal(null)} />}
     </ModalFrame>}{toast && <div className="toast"><Check size={17} />{toast}</div>}
-    {historyOrder && <ModalFrame title={`${historyOrder.number} · Payment history`} className="payment-history-modal" onClose={() => setHistoryOrder(null)}><PaymentHistory projectId={projectId} order={historyOrder} /></ModalFrame>}
+    {historyOrder && <ModalFrame title={`${historyOrder.number} · Payment history`} className="payment-history-modal" onClose={() => setHistoryOrder(null)}><PaymentHistory projectId={projectId} order={historyOrder} canAttachEvidence={projectCanWrite('procurement', 'attach_payment_evidence')} /></ModalFrame>}
   </div>
 }

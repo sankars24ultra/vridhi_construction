@@ -239,6 +239,39 @@ class ProjectStatusHistory(Base):
     project: Mapped[Project] = relationship(back_populates="status_events")
 
 
+class PaymentEvidence(Base):
+    __tablename__ = "payment_evidence"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"), index=True)
+    payment_type: Mapped[str] = mapped_column(String(24))
+    payment_id: Mapped[UUID] = mapped_column(Uuid, index=True)
+    uploaded_by_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    storage_name: Mapped[str] = mapped_column(String(80), unique=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(120))
+    byte_size: Mapped[int] = mapped_column(BigInteger)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SiteDiaryEntry(Base):
+    __tablename__ = "site_diary_entries"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"), index=True)
+    entry_date: Mapped[date] = mapped_column(Date, index=True)
+    work_completed: Mapped[str] = mapped_column(Text)
+    weather: Mapped[str] = mapped_column(String(120), default="")
+    issues: Mapped[str] = mapped_column(Text, default="")
+    worker_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str | None] = mapped_column(String(24), nullable=True, default="Not Started", server_default="Not Started")
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    version: Mapped[int] = mapped_column(default=1, server_default="1", nullable=False)
+    recorded_by_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ProjectDocument(Base):
     __tablename__ = "project_documents"
 

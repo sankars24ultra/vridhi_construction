@@ -1,10 +1,12 @@
 import secrets
+import mimetypes
+import re
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from uuid import UUID
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
@@ -13,11 +15,45 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db import get_db
-from app.models import BillingEntry, CashReceipt, Contract, LaborProgressClaim, LaborWorkEntry, PROJECT_STATUS_TRANSITIONS, Project, ProjectDocument, ProjectMembership, ProjectStatusHistory, ProjectValueHistory, PurchaseOrder, PurchaseOrderLine, User
-from app.security import current_user, locked_project, require_csrf, require_permission, require_project_access
+from app.models import BillingEntry, CashReceipt, Contract, LaborContractPayment, LaborProgressClaim, LaborWagePayment, LaborWorkEntry, PaymentEvidence, PROJECT_STATUS_TRANSITIONS, Project, ProjectDocument, ProjectMembership, ProjectStatusHistory, ProjectValueHistory, PurchaseOrder, PurchaseOrderLine, PurchaseOrderPayment, SiteDiaryEntry, User
+from app.security import current_user, locked_project, project_permission_profiles, require_csrf, require_permission, require_project_access
 from app.services.common import add_audit, dashboard_cost_summary, money, order_totals, project_dto, purchase_order_query
 
 router = APIRouter()
+
+
+async def read_plan_document(document) -> tuple[str, str, str, bytes]:
+    filename = Path(document.filename).name
+    suffix = Path(filename).suffix.lower()
+    if len(filename) > 255 or not re.fullmatch(r"\.[a-z0-9]{1,16}", suffix):
+        raise HTTPException(status_code=415, detail="Choose a plan file with a valid file extension")
+    declared = (document.content_type or "").lower()
+    fixed_types = {".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+    expected = fixed_types.get(suffix)
+    guessed = mimetypes.guess_type(filename)[0]
+    if expected:
+        if declared not in {expected, "application/octet-stream", ""}:
+            raise HTTPException(status_code=415, detail="File extension and content type do not match")
+        content_type = expected
+    elif re.fullmatch(r"image/[a-z0-9][a-z0-9.+_-]*", declared):
+        if guessed and not guessed.startswith("image/"):
+            raise HTTPException(status_code=415, detail="File extension and content type do not match")
+        content_type = declared
+    elif declared in {"", "application/octet-stream"} and guessed and guessed.startswith("image/"):
+        content_type = guessed
+    else:
+        raise HTTPException(status_code=415, detail="Choose a PDF, DOCX, or image file")
+    if len(content_type) > 120:
+        raise HTTPException(status_code=415, detail="Image content type is too long")
+    content = await document.read(settings.upload_max_bytes + 1)
+    if not content:
+        raise HTTPException(status_code=422, detail="Plan document is empty")
+    if len(content) > settings.upload_max_bytes:
+        raise HTTPException(status_code=413, detail="Plan document exceeds the upload limit")
+    signatures = {".pdf": b"%PDF-", ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff", ".docx": b"PK\x03\x04"}
+    if suffix in signatures and not content.startswith(signatures[suffix]):
+        raise HTTPException(status_code=415, detail="Uploaded content does not match its file type")
+    return filename, suffix, content_type, content
 
 
 @router.get("/api/v1/me/projects")
@@ -74,7 +110,7 @@ async def list_projects(page: int = Query(1, ge=1), page_size: int = Query(25, g
     memberships = {membership.project_id: membership for membership in (await db.scalars(select(ProjectMembership).where(ProjectMembership.user_id == user.id, ProjectMembership.project_id.in_([project.id for project in projects])))).all()} if projects else {}
     items = [{**project_dto(project), "contract_value": money(contract_values.get(project.id, Decimal("0"))),
               "actual_cost": money(actual_costs.get(project.id, Decimal("0"))), "hold_reason": hold_reasons.get(project.id),
-              "permissions": ({**(user.global_permissions or {}), **(memberships[project.id].permissions or {})} if user.global_access and project.id in memberships else memberships[project.id].permissions if project.id in memberships else user.global_permissions if user.global_access else None)}
+              "permissions": project_permission_profiles(user, memberships.get(project.id)) or None}
              for project in projects]
     summary_query = select(Project.status, func.count(Project.id)).group_by(Project.status)
     if scope != "all":
@@ -87,6 +123,157 @@ async def list_projects(page: int = Query(1, ge=1), page_size: int = Query(25, g
         summary_query = summary_query.where(Project.status == status_filter)
     counts = dict((await db.execute(summary_query)).all())
     return {"items": items, "page": page, "page_size": page_size, "total": total, "status_counts": counts}
+
+
+async def payment_evidence_access(request: Request, project: Project, user: User, db: AsyncSession, payment_type: str, payment_id: UUID, action: str) -> None:
+    if payment_type not in {"vendor", "worker", "contract"}:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    await require_permission("procurement" if payment_type == "vendor" else "labor", action)(request=request, user=user, db=db)
+    if payment_type == "vendor":
+        query = select(PurchaseOrderPayment.id).join(PurchaseOrder, PurchaseOrder.id == PurchaseOrderPayment.purchase_order_id).where(PurchaseOrderPayment.id == payment_id, PurchaseOrder.project_id == project.id)
+    else:
+        model = LaborWagePayment if payment_type == "worker" else LaborContractPayment
+        query = select(model.id).where(model.id == payment_id, model.project_id == project.id)
+    if not await db.scalar(query):
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+
+@router.get("/api/v1/projects/{project_id}/payment-evidence/{payment_type}/{payment_id}")
+async def list_payment_evidence(request: Request, payment_type: str, payment_id: UUID, project: Project = Depends(require_project_access), user: User = Depends(current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    await payment_evidence_access(request, project, user, db, payment_type, payment_id, "read")
+    records = (await db.scalars(select(PaymentEvidence).where(PaymentEvidence.project_id == project.id, PaymentEvidence.payment_type == payment_type, PaymentEvidence.payment_id == payment_id).order_by(PaymentEvidence.uploaded_at.desc()))).all()
+    return {"items": [{"id": str(record.id), "filename": record.filename, "uploaded_at": record.uploaded_at.isoformat()} for record in records]}
+
+
+@router.post("/api/v1/projects/{project_id}/payment-evidence/{payment_type}/{payment_id}", status_code=201, dependencies=[Depends(require_csrf)])
+async def upload_payment_evidence(request: Request, payment_type: str, payment_id: UUID, project: Project = Depends(require_project_access), user: User = Depends(current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    await payment_evidence_access(request, project, user, db, payment_type, payment_id, "write")
+    form = await request.form(max_files=1, max_fields=0, max_part_size=settings.upload_max_bytes)
+    document = form.get("document")
+    if not document or not hasattr(document, "filename") or not document.filename:
+        raise HTTPException(status_code=422, detail="Choose a document")
+    filename = Path(document.filename).name
+    suffix = Path(filename).suffix.lower()
+    types = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+    signatures = {".pdf": b"%PDF-", ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff"}
+    if len(filename) > 255 or suffix not in types or document.content_type not in {types.get(suffix), "application/octet-stream", None}:
+        raise HTTPException(status_code=415, detail="Choose a PDF, PNG or JPG with a matching file type")
+    content = await document.read(settings.upload_max_bytes + 1)
+    if not content:
+        raise HTTPException(status_code=422, detail="Document is empty")
+    if len(content) > settings.upload_max_bytes:
+        raise HTTPException(status_code=413, detail="Document exceeds the upload limit")
+    if not content.startswith(signatures[suffix]):
+        raise HTTPException(status_code=415, detail="Uploaded content does not match its file type")
+    storage_name = f"{secrets.token_hex(24)}{suffix}"
+    path = settings.upload_directory / storage_name
+    record = PaymentEvidence(project_id=project.id, payment_type=payment_type, payment_id=payment_id, uploaded_by_id=user.id, storage_name=storage_name, filename=filename, content_type=types[suffix], byte_size=len(content))
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        db.add(record)
+        await db.flush()
+        await add_audit(db, user, "payment_evidence_uploaded", "PaymentEvidence", record.id, {"payment_type": payment_type, "payment_id": str(payment_id)}, project_id=project.id)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        path.unlink(missing_ok=True)
+        raise
+    return {"id": str(record.id), "filename": filename}
+
+
+@router.get("/api/v1/projects/{project_id}/payment-evidence/{payment_type}/{payment_id}/content/{evidence_id}")
+async def download_payment_evidence(request: Request, payment_type: str, payment_id: UUID, evidence_id: UUID, project: Project = Depends(require_project_access), user: User = Depends(current_user), db: AsyncSession = Depends(get_db)) -> FileResponse:
+    await payment_evidence_access(request, project, user, db, payment_type, payment_id, "read")
+    record = await db.scalar(select(PaymentEvidence).where(PaymentEvidence.id == evidence_id, PaymentEvidence.project_id == project.id, PaymentEvidence.payment_type == payment_type, PaymentEvidence.payment_id == payment_id))
+    if not record:
+        raise HTTPException(status_code=404, detail="Evidence not found")
+    directory = settings.upload_directory.resolve()
+    path = (directory / record.storage_name).resolve()
+    if path.parent != directory or not path.is_file():
+        raise HTTPException(status_code=404, detail="Evidence file unavailable")
+    return FileResponse(path, media_type=record.content_type, filename=record.filename)
+
+
+class SiteDiaryCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    entry_date: date
+    worker_name: str = Field(min_length=1, max_length=160)
+    work_completed: str = Field(min_length=1, max_length=4000)
+    target_date: date
+    issues: str = Field(default="", max_length=4000)
+
+    @model_validator(mode="after")
+    def validate_dates(self):
+        if self.target_date < self.entry_date:
+            raise ValueError("Target date cannot be before start date")
+        return self
+
+
+class SiteDiaryUpdate(SiteDiaryCreate):
+    expected_version: int = Field(ge=1)
+
+
+class SiteDiaryStatusChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["Not Started", "Pending", "Partial", "In Progress", "Completed"]
+    expected_version: int = Field(ge=1)
+
+
+def site_diary_fields(entry: SiteDiaryEntry) -> dict:
+    return {"entry_date": entry.entry_date.isoformat(), "worker_name": entry.worker_name, "work_completed": entry.work_completed, "target_date": entry.target_date.isoformat() if entry.target_date else None, "issues": entry.issues, "weather": entry.weather, "status": entry.status, "completed_at": entry.completed_at.isoformat() if entry.completed_at else None, "version": entry.version}
+
+
+@router.get("/api/v1/projects/{project_id}/site-diary", dependencies=[Depends(require_permission("site_diary", "read"))])
+async def list_site_diary(project: Project = Depends(require_project_access), _: User = Depends(require_permission("site_diary", "read")), db: AsyncSession = Depends(get_db)) -> dict:
+    records = (await db.execute(select(SiteDiaryEntry, User.name).join(User, User.id == SiteDiaryEntry.recorded_by_id).where(SiteDiaryEntry.project_id == project.id).order_by(SiteDiaryEntry.entry_date.desc(), SiteDiaryEntry.recorded_at.desc()))).all()
+    return {"items": [{"id": str(entry.id), **site_diary_fields(entry), "recorded_by": name, "recorded_at": entry.recorded_at.isoformat()} for entry, name in records]}
+
+
+@router.post("/api/v1/projects/{project_id}/site-diary", status_code=201, dependencies=[Depends(require_csrf), Depends(require_permission("site_diary", "write"))])
+async def add_site_diary(payload: SiteDiaryCreate, project: Project = Depends(require_project_access), user: User = Depends(require_permission("site_diary", "write")), db: AsyncSession = Depends(get_db)) -> dict:
+    entry = SiteDiaryEntry(project_id=project.id, recorded_by_id=user.id, weather="", **payload.model_dump())
+    db.add(entry)
+    await db.flush()
+    await add_audit(db, user, "site_diary_created", "SiteDiaryEntry", entry.id, {"after": site_diary_fields(entry)}, project_id=project.id)
+    await db.commit()
+    return {"id": str(entry.id)}
+
+
+@router.put("/api/v1/projects/{project_id}/site-diary/{entry_id}", dependencies=[Depends(require_csrf), Depends(require_permission("site_diary", "write"))])
+async def update_site_diary(entry_id: UUID, payload: SiteDiaryUpdate, project: Project = Depends(require_project_access), user: User = Depends(require_permission("site_diary", "write")), db: AsyncSession = Depends(get_db)) -> dict:
+    entry = await db.scalar(select(SiteDiaryEntry).where(SiteDiaryEntry.id == entry_id, SiteDiaryEntry.project_id == project.id).with_for_update())
+    if not entry:
+        raise HTTPException(status_code=404, detail="Diary entry not found")
+    if entry.version != payload.expected_version:
+        raise HTTPException(status_code=409, detail="Diary entry changed. Close and reopen it to refresh.")
+    before = site_diary_fields(entry)
+    for field, value in payload.model_dump(exclude={"expected_version"}).items():
+        setattr(entry, field, value)
+    entry.version += 1
+    await add_audit(db, user, "site_diary_updated", "SiteDiaryEntry", entry.id, {"before": before, "after": site_diary_fields(entry)}, project_id=project.id)
+    await db.commit()
+    return {"id": str(entry.id), "version": entry.version}
+
+
+@router.patch("/api/v1/projects/{project_id}/site-diary/{entry_id}/status", dependencies=[Depends(require_csrf), Depends(require_permission("site_diary", "write"))])
+async def update_site_diary_status(entry_id: UUID, payload: SiteDiaryStatusChange, project: Project = Depends(require_project_access), user: User = Depends(require_permission("site_diary", "write")), db: AsyncSession = Depends(get_db)) -> dict:
+    entry = await db.scalar(select(SiteDiaryEntry).where(SiteDiaryEntry.id == entry_id, SiteDiaryEntry.project_id == project.id).with_for_update())
+    if not entry:
+        raise HTTPException(status_code=404, detail="Diary entry not found")
+    if entry.version != payload.expected_version:
+        raise HTTPException(status_code=409, detail="Diary entry changed. Close and reopen it to refresh.")
+    before = entry.status
+    previous_completed_at = entry.completed_at
+    entry.status = payload.status
+    if payload.status == "Completed" and before != "Completed":
+        entry.completed_at = datetime.now(timezone.utc)
+    elif payload.status != "Completed":
+        entry.completed_at = None
+    entry.version += 1
+    await add_audit(db, user, "site_diary_status_updated", "SiteDiaryEntry", entry.id, {"before": {"status": before, "completed_at": previous_completed_at.isoformat() if previous_completed_at else None}, "after": {"status": entry.status, "completed_at": entry.completed_at.isoformat() if entry.completed_at else None}}, project_id=project.id)
+    await db.commit()
+    return {"id": str(entry.id), "status": entry.status, "version": entry.version}
 
 
 class ProjectArchiveChange(BaseModel):
@@ -248,20 +435,7 @@ async def create_project(request: Request, user: User = Depends(require_permissi
     original_name = ""
     content_type = ""
     if plan_document and hasattr(plan_document, "filename") and plan_document.filename:
-        original_name = Path(plan_document.filename).name
-        suffix = Path(original_name).suffix.lower()
-        allowed_types = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
-        if suffix not in allowed_types:
-            raise HTTPException(status_code=415, detail="Plan files must be PDF, PNG, JPG, or DOCX")
-        content_type = allowed_types[suffix]
-        if plan_document.content_type and plan_document.content_type not in {content_type, "application/octet-stream"}:
-            raise HTTPException(status_code=415, detail="File extension and content type do not match")
-        document_bytes = await plan_document.read(settings.upload_max_bytes + 1)
-        if len(document_bytes) > settings.upload_max_bytes:
-            raise HTTPException(status_code=413, detail="Plan document exceeds the 10 MB upload limit")
-        signatures = {".pdf": b"%PDF-", ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff"}
-        if suffix in signatures and not document_bytes.startswith(signatures[suffix]):
-            raise HTTPException(status_code=415, detail="Uploaded file content does not match its file type")
+        original_name, _, content_type, document_bytes = await read_plan_document(plan_document)
 
     project = Project(name=name, location=location, status=project_status, baseline_budget=baseline_budget, currency=currency, start_date=start_date, created_by_id=user.id)
     project.memberships.append(ProjectMembership(user=user, permissions={
@@ -308,19 +482,7 @@ async def upload_project_document(request: Request, project: Project = Depends(r
     comment = raw_comment.strip() if isinstance(raw_comment, str) else ""
     if len(comment) > 500:
         raise HTTPException(status_code=422, detail="Comment must be 500 characters or fewer")
-    filename = Path(document.filename).name
-    suffix = Path(filename).suffix.lower()
-    types = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
-    if suffix not in types or document.content_type not in {types.get(suffix), "application/octet-stream", None}:
-        raise HTTPException(status_code=415, detail="Choose a PDF, PNG, JPG, or DOCX with a matching file type")
-    content = await document.read(settings.upload_max_bytes + 1)
-    if not content:
-        raise HTTPException(status_code=422, detail="Plan document is empty")
-    if len(content) > settings.upload_max_bytes:
-        raise HTTPException(status_code=413, detail="Plan document exceeds the 10 MB upload limit")
-    signatures = {".pdf": b"%PDF-", ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff", ".docx": b"PK\x03\x04"}
-    if not content.startswith(signatures[suffix]):
-        raise HTTPException(status_code=415, detail="Uploaded content does not match its file type")
+    filename, suffix, content_type, content = await read_plan_document(document)
     contracts = list((await db.scalars(select(Contract).where(Contract.project_id == project.id).with_for_update())).all())
     current_value = sum((contract.original_value for contract in contracts), Decimal("0"))
     if expected_value != current_value:
@@ -329,7 +491,7 @@ async def upload_project_document(request: Request, project: Project = Depends(r
         raise HTTPException(status_code=409, detail="This project has multiple contracts. Revise the individual contracts instead.")
     storage_name = f"{secrets.token_hex(24)}{suffix}"
     path = settings.upload_directory / storage_name
-    record = ProjectDocument(project_id=project.id, uploaded_by_id=user.id, storage_name=storage_name, filename=filename, content_type=types[suffix], byte_size=len(content), category="updated_plan", comment=comment)
+    record = ProjectDocument(project_id=project.id, uploaded_by_id=user.id, storage_name=storage_name, filename=filename, content_type=content_type, byte_size=len(content), category="updated_plan", comment=comment)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
@@ -351,6 +513,46 @@ async def upload_project_document(request: Request, project: Project = Depends(r
     return {"id": str(record.id), "filename": filename, "comment": comment}
 
 
+@router.post("/api/v1/projects/{project_id}/documents/register", status_code=201, dependencies=[Depends(require_csrf), Depends(require_permission("overview", "write"))])
+async def upload_register_document(request: Request, project: Project = Depends(require_project_access), user: User = Depends(require_permission("overview", "write")), db: AsyncSession = Depends(get_db)) -> dict:
+    form = await request.form(max_files=1, max_fields=2, max_part_size=settings.upload_max_bytes)
+    document = form.get("document")
+    category = form.get("category")
+    comment = form.get("comment", "")
+    if category not in {"agreement", "drawing", "site_record", "other"} or not isinstance(comment, str) or not comment.strip() or len(comment.strip()) > 500:
+        raise HTTPException(status_code=422, detail="Choose a valid document category and comment")
+    if not document or not hasattr(document, "filename") or not document.filename:
+        raise HTTPException(status_code=422, detail="Choose a document")
+    filename = Path(document.filename).name
+    suffix = Path(filename).suffix.lower()
+    types = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+    signatures = {".pdf": b"%PDF-", ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff", ".docx": b"PK\x03\x04"}
+    if len(filename) > 255 or suffix not in types or document.content_type not in {types.get(suffix), "application/octet-stream", None}:
+        raise HTTPException(status_code=415, detail="Choose a PDF, PNG, JPG, or DOCX with a matching file type")
+    content = await document.read(settings.upload_max_bytes + 1)
+    if not content:
+        raise HTTPException(status_code=422, detail="Document is empty")
+    if len(content) > settings.upload_max_bytes:
+        raise HTTPException(status_code=413, detail="Document exceeds the upload limit")
+    if not content.startswith(signatures[suffix]):
+        raise HTTPException(status_code=415, detail="Uploaded content does not match its file type")
+    storage_name = f"{secrets.token_hex(24)}{suffix}"
+    path = settings.upload_directory / storage_name
+    record = ProjectDocument(project_id=project.id, uploaded_by_id=user.id, storage_name=storage_name, filename=filename, content_type=types[suffix], byte_size=len(content), category=category, comment=comment.strip())
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        db.add(record)
+        await db.flush()
+        await add_audit(db, user, "project_document_uploaded", "ProjectDocument", record.id, {"category": category})
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        path.unlink(missing_ok=True)
+        raise
+    return {"id": str(record.id), "filename": filename, "category": category}
+
+
 @router.get("/api/v1/projects/{project_id}/value-history", dependencies=[Depends(require_permission("overview", "read"))])
 async def project_value_history(project: Project = Depends(require_project_access), _: User = Depends(require_permission("overview", "read")), db: AsyncSession = Depends(get_db)) -> dict:
     records = (await db.execute(select(ProjectValueHistory, ProjectDocument, User.name).join(ProjectDocument, ProjectDocument.id == ProjectValueHistory.document_id).join(User, User.id == ProjectValueHistory.actor_id).where(ProjectValueHistory.project_id == project.id).order_by(ProjectValueHistory.changed_at.desc()))).all()
@@ -360,7 +562,7 @@ async def project_value_history(project: Project = Depends(require_project_acces
 @router.get("/api/v1/projects/{project_id}/documents", dependencies=[Depends(require_permission("overview", "read"))])
 async def project_documents(project: Project = Depends(require_project_access), _: User = Depends(require_permission("overview", "read")), db: AsyncSession = Depends(get_db)) -> dict:
     records = (await db.execute(select(ProjectDocument, User.name, ProjectValueHistory).join(User, User.id == ProjectDocument.uploaded_by_id).outerjoin(ProjectValueHistory, ProjectValueHistory.document_id == ProjectDocument.id).where(ProjectDocument.project_id == project.id).order_by(ProjectDocument.uploaded_at.desc()))).all()
-    return {"items": [{"id": str(document.id), "filename": document.filename, "content_type": document.content_type, "uploaded_at": document.uploaded_at.isoformat(), "uploaded_by": name, "comment": document.comment, "current_value": money(history.previous_value) if history else None, "new_estimate": money(history.new_value) if history else None} for document, name, history in records], "total": len(records), "page": 1, "page_size": len(records)}
+    return {"items": [{"id": str(document.id), "filename": document.filename, "content_type": document.content_type, "category": document.category, "uploaded_at": document.uploaded_at.isoformat(), "uploaded_by": name, "comment": document.comment, "current_value": money(history.previous_value) if history else None, "new_estimate": money(history.new_value) if history else None} for document, name, history in records], "total": len(records), "page": 1, "page_size": len(records)}
 
 
 @router.get("/api/v1/projects/{project_id}/documents/{document_id}/file", dependencies=[Depends(require_permission("overview", "read"))])
@@ -372,7 +574,8 @@ async def download_project_document(document_id: UUID, project: Project = Depend
     path = (directory / document.storage_name).resolve()
     if path.parent != directory or not path.is_file():
         raise HTTPException(status_code=404, detail="Document file unavailable")
-    return FileResponse(path, media_type=document.content_type, filename=document.filename)
+    media_type = "application/octet-stream" if document.content_type.startswith("image/") else document.content_type
+    return FileResponse(path, media_type=media_type, filename=document.filename, headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.patch("/api/v1/projects/{project_id}/status", dependencies=[Depends(require_csrf), Depends(require_permission("overview", "write"))])

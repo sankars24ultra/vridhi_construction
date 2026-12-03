@@ -4,6 +4,29 @@
 
 ## Illustrated edition
 
+The current edition has **99 slides**. Current section locations are:
+
+| Slides | Topic |
+|---|---|
+| 6 | Website: Our Approach and the four Journey stages |
+| 7-8 | Website overview and project-discussion starting points |
+| 14-22 | Menu order, Projects Dashboard, Overview widgets and Daily site diary |
+| 23-34 | Procurement, Inventory, Cash flow, Labor and Wages, Audit Log and Users |
+| 57-74 | Company Cashbook and Company Audit Log |
+| 75-86 | Project Archive |
+| 87-97 | Backup & Restore |
+| 98-99 | Practice checklist and closing |
+
+The Projects and Overview screenshots are historical interface examples;
+the adjacent new slides describe the current controls and widgets. Existing
+speaker notes and screenshots have been retained. New slides are editable;
+the deck's notes master does not provide a notes text placeholder for them.
+
+### Earlier edition reference
+
+The following narrative and tables describe the earlier 88-slide edition.
+Their slide numbers are historical; use the current index above instead.
+
 The illustrated edition retains all 28 original explanation slides and 16
 paired visual walkthrough slides. The 30 October 2026 update adds 18 Company
 Cashbook training slides before the original closing checklist. The 31 October

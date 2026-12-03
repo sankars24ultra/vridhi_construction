@@ -29,7 +29,7 @@
 .company-website[data-theme=dark] .website-steps button[aria-pressed=true]>span{color:#E4EEF9}
 .company-website[data-theme=dark] .website-steps button:hover:not([aria-pressed=true]){background:#263F60}
 .company-website[data-theme=dark] .website-journey-outcome{background:#1B2A3D;border-color:#91C5FF}
-.company-website[data-theme=dark] .website-journey-visual svg{filter:brightness(.8)}
+.company-website[data-theme=dark] .website-journey-visual svg{filter:none}
 .company-website[data-theme=dark] .website-about .website-eyebrow{color:#91C5FF}
 .company-website .website-sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .website-skip{position:absolute;left:16px;top:-100px;z-index:5;background:#fff;padding:12px}
@@ -231,8 +231,17 @@
 .website-steps button[aria-pressed=true]>span{color:#285A8E}
 .website-steps button:hover:not([aria-pressed=true]){background:#EEF5FC}
 .website-step-detail{display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:45px;padding:35px 0 0}
-.website-journey-visual{margin:0;min-width:0}
-.website-journey-visual svg{display:block;width:100%;height:auto;border-radius:12px}
+.website-journey-visual{margin:0;min-width:0;overflow:hidden;border-radius:12px}
+.website-journey-visual svg{display:block;width:100%;height:auto;border-radius:12px;transform:scale(1.001) translateY(0);transition:transform 700ms cubic-bezier(.22,1,.36,1),filter 400ms ease;animation:website-journey-enter 480ms cubic-bezier(.22,1,.36,1)}
+.website-journey-celestial{transform-origin:430px 72px;transition:transform 700ms ease,filter 700ms ease}
+.website-journey-sun-disc{fill:#F0D48A;stroke:#D9B15D;stroke-width:2;transition:fill 700ms,stroke 700ms,filter 700ms,transform 700ms}
+.website-journey-sun-rays{opacity:1;transition:opacity 700ms}
+.website-journey-celestial.is-moon{transform:translate(-12px,12px) scale(.7);filter:drop-shadow(0 0 50px #FFF3CC50)}
+.website-journey-celestial.is-moon .website-journey-sun-disc{r:55px}
+.website-journey-celestial.is-moon .website-journey-sun-disc{fill:#fcf1d2;stroke:none}
+.website-journey-celestial.is-moon .website-journey-sun-rays{opacity:0}
+@keyframes website-journey-enter{from{opacity:0;transform:scale(.985) translateY(10px)}to{opacity:1;transform:scale(1.001) translateY(0)}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.website-journey-visual:hover svg{transform:scale(1.035) translate(var(--journey-x,0),calc(-3px + var(--journey-y,0)));filter:saturate(1.05)}}
 .website-journey-visual figcaption{font-size:11px;line-height:1.7;color:#607086;margin-top:12px}
 .website-journey-copy{min-width:0}
 .website-journey-copy .website-eyebrow{margin-bottom:12px}

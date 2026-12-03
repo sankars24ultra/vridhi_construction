@@ -199,6 +199,15 @@ async def require_writable_project(db: AsyncSession, project_id):
     return project
 
 
+def project_permission_profiles(user: User, membership) -> dict:
+    permissions = dict(user.global_permissions or {}) if user.global_access else {}
+    if membership and membership.permissions:
+        permissions.update({key: value for key, value in membership.permissions.items() if key != "site_diary" or value is not None})
+    if not permissions.get("site_diary") and permissions.get("overview"):
+        permissions["site_diary"] = permissions["overview"]
+    return permissions
+
+
 def require_permission(resource: str, action: str):
     if action not in {"read", "write"}:
         raise ValueError("RBAC action must be 'read' or 'write'")
@@ -212,12 +221,12 @@ def require_permission(resource: str, action: str):
         from app.models import ProjectMembership
 
         membership = await db.scalar(select(ProjectMembership).where(ProjectMembership.project_id == project_id, ProjectMembership.user_id == user.id)) if project_id and resource != "users" else None
-        module_permissions = user.global_permissions.get(resource) if user.global_access and user.global_permissions else None
+        module_permissions = project_permission_profiles(user, membership).get(resource)
         if resource == "users":
             module_permissions = await users_permission_profile(user, db)
         if resource == "audit":
             module_permissions = {"access": "allow", "read": {"export_report": True}} if user.global_access else getattr(user, "audit_permissions", None)
-        if membership and membership.permissions and resource in membership.permissions:
+        if resource != "site_diary" and membership and membership.permissions and resource in membership.permissions:
             module_permissions = membership.permissions[resource]
         allowed = bool(module_permissions and module_permissions.get("access") == "allow")
         if allowed and resource == "users" and request.url.path.endswith("/history"):
@@ -249,12 +258,22 @@ def require_permission(resource: str, action: str):
 
 
 def project_write_action(resource: str, method: str, path: str, body: dict | None = None) -> str | None:
+    if resource == "site_diary" and ((path.endswith("/site-diary") and method == "POST") or ("/site-diary/" in path and method in {"PUT", "PATCH"})):
+        return "add_site_diary"
+    if resource in {"procurement", "labor"} and "/payment-evidence/" in path and method == "POST":
+        return "attach_payment_evidence"
     if resource == "overview":
         if path.endswith("/archive"):
             return "archive_project"
+        if "/site-diary/" in path and path.endswith("/status") and method == "PATCH":
+            return "add_site_diary"
         if path.endswith("/status"):
             return "update_status"
-        if path.endswith("/documents") and method == "POST":
+        if path.endswith("/site-diary") and method == "POST":
+            return "add_site_diary"
+        if "/site-diary/" in path and method == "PUT":
+            return "add_site_diary"
+        if (path.endswith("/documents") or path.endswith("/documents/register")) and method == "POST":
             return "upload_plan_document"
     if resource == "procurement":
         if path.endswith("/purchase-orders"):

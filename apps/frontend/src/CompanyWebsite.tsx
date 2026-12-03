@@ -61,12 +61,17 @@ function ProjectStartingPoints() {
   return <ProjectGuide title="WHAT WE DO · PROJECT STARTING POINTS" heading={<>Every project starts somewhere.<br />Let&apos;s find your starting point.</>} intro="Every project starts somewhere different. Choose the path that feels closest to yours and see what could help shape an initial conversation." items={projectInterests} selected={selected} onSelect={setSelected} eyebrow="A GOOD PLACE TO BEGIN" listHeading="Bring these to the conversation" note="A conversation, not a commitment." noteText="Feasibility, pricing and timelines need a project-specific review." nextStep="When you’re ready, explore our contact details and decide how you’d like to connect." detailId="project-discussion-detail" />
 }
 
-function JourneyIllustration({ stage }: { stage: number }) {
+function JourneyIllustration({ stage, dark }: { stage: number; dark: boolean }) {
   return (
     <svg viewBox="0 0 520 360" role="img" aria-label={steps[stage].image}>
-      <rect width="520" height="360" rx="12" fill="#E4EEF9" />
-      <path d="M0 60H520M0 120H520M0 180H520M0 240H520M0 300H520M65 0V360M130 0V360M195 0V360M260 0V360M325 0V360M390 0V360M455 0V360" stroke="#285A8E" opacity=".07" />
-      <circle cx="430" cy="72" r="44" fill="#C4D5E7" />
+      <rect width="520" height="360" rx="12" fill={dark ? '#3d5267' : '#e4eef9'} />
+      <path d="M0 60H520M0 120H520M0 180H520M0 240H520M0 300H520M65 0V360M130 0V360M195 0V360M260 0V360M325 0V360M390 0V360M455 0V360" stroke={dark ? '#C7D2DF' : '#285A8E'} opacity={dark ? '.30' : '.07'} />
+      <g className={dark ? 'website-journey-celestial is-moon' : 'website-journey-celestial is-sun'} aria-label={dark ? 'Moon' : 'Sun'}>
+        <g className="website-journey-sun-rays" stroke="#D9B15D" strokeWidth="5" strokeLinecap="round">
+          <path d="M430 16V29M430 115V128M374 72H387M473 72H486M390 32L399 41M461 103L470 112M470 32L461 41M399 103L390 112" />
+        </g>
+        <circle className="website-journey-sun-disc" cx="430" cy="72" r="38" />
+      </g>
       {stage === 0 && <g>
         <rect x="58" y="52" width="216" height="150" rx="8" fill="#fff" stroke="#91A9C3" />
         <rect x="74" y="69" width="86" height="80" fill="#C4D5E7" />
@@ -93,7 +98,7 @@ function JourneyIllustration({ stage }: { stage: number }) {
       </g>}
       {stage === 2 && <g>
         <path d="M50 302H473" stroke="#91A9C3" strokeWidth="6" />
-        <path d="M351 51V298M329 298L351 252L374 298M338 93H463L351 51L234 93H338" fill="none" stroke="#285A8E" strokeWidth="7" strokeLinejoin="round" />
+        <path d="M351 51V298M329 298L351 252L374 298M338 93H463L351 51L234 93H338" fill="none" stroke={dark ? '#C7D2DF' : '#285A8E'} strokeWidth={dark ? 9 : 7} strokeLinecap="round" strokeLinejoin="round" />
         <path d="M271 94V152M260 152H282" stroke="#526579" strokeWidth="4" />
         <rect x="85" y="172" width="224" height="127" fill="#C4D5E7" />
         <path d="M85 169H309M85 220H309M85 267H309M94 172V298M161 172V298M230 172V298M300 172V298" stroke="#526579" strokeWidth="8" />
@@ -106,18 +111,23 @@ function JourneyIllustration({ stage }: { stage: number }) {
         <path d="M67 296H462" stroke="#91A9C3" strokeWidth="5" />
         <rect x="121" y="126" width="244" height="169" fill="#fff" />
         <path d="M103 130L241 60L382 130Z" fill="#285A8E" />
-        <rect x="149" y="160" width="65" height="59" rx="3" fill="#91C5FF" /><path d="M181 160V219M149 188H214" stroke="#fff" strokeWidth="4" />
-        <rect x="272" y="160" width="65" height="59" rx="3" fill="#91C5FF" /><path d="M304 160V219M272 188H337" stroke="#fff" strokeWidth="4" />
+        <defs><linearGradient id="journey-window-light" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#d2aa62" /><stop offset="1" stopColor="#ffdfa0" /></linearGradient></defs>
+        <g filter={dark ? 'drop-shadow(0 0 15px #F7C36E40)' : undefined}>
+          <rect x="149" y="160" width="31" height="27" rx="2" fill={dark ? 'url(#journey-window-light)' : '#91C5FF'} /><rect x="184" y="160" width="30" height="27" rx="2" fill={dark ? 'url(#journey-window-light)' : '#91C5FF'} />
+          <rect x="149" y="192" width="31" height="27" rx="2" fill={dark ? 'url(#journey-window-light)' : '#91C5FF'} /><rect x="184" y="192" width="30" height="27" rx="2" fill={dark ? 'url(#journey-window-light)' : '#91C5FF'} />
+          <rect x="272" y="160" width="31" height="27" rx="2" fill={dark ? 'url(#journey-window-light)' : '#91C5FF'} /><rect x="307" y="160" width="30" height="27" rx="2" fill={dark ? 'url(#journey-window-light)' : '#91C5FF'} />
+          <rect x="272" y="192" width="31" height="27" rx="2" fill={dark ? 'url(#journey-window-light)' : '#91C5FF'} /><rect x="307" y="192" width="30" height="27" rx="2" fill={dark ? 'url(#journey-window-light)' : '#91C5FF'} />
+        </g>
         <rect x="226" y="230" width="36" height="65" fill="#526579" /><circle cx="254" cy="264" r="3" fill="#fff" />
         <path d="M226 295L204 350H286L262 295" fill="#C4D5E7" />
-        <path d="M85 294V218M405 294V218" stroke="#526579" strokeWidth="6" /><circle cx="85" cy="210" r="28" fill="#91A9C3" /><circle cx="405" cy="210" r="28" fill="#91A9C3" />
-        <circle cx="422" cy="80" r="33" fill="#fff" stroke="#285A8E" strokeWidth="4" /><circle cx="413" cy="75" r="9" fill="none" stroke="#285A8E" strokeWidth="5" /><path d="M420 82L439 101M430 92L437 85" stroke="#285A8E" strokeWidth="5" />
+        <path d="M85 294V218M405 294V218" stroke="#526579" strokeWidth="6" /><circle cx="85" cy="210" r="28" fill="#557F62" /><circle cx="405" cy="210" r="28" fill="#557F62" />
+
       </g>}
     </svg>
   )
 }
 
-function WebsiteJourney() {
+function WebsiteJourney({ nightMode }: { nightMode: boolean }) {
   const [selectedStage, setSelectedStage] = useState(0)
   const journeySteps = alternativeSteps
   const stage = journeySteps[selectedStage]
@@ -134,7 +144,7 @@ function WebsiteJourney() {
           {journeySteps.map((step, index) => <button key={step.title} type="button" aria-pressed={selectedStage === index} aria-controls={detailId} onMouseEnter={() => setSelectedStage(index)} onFocus={() => setSelectedStage(index)} onClick={() => setSelectedStage(index)}><span>0{index + 1}</span>{step.title}<ArrowRight size={18} /></button>)}
         </div>
         <div className="website-step-detail" id={detailId} aria-live="polite">
-          <figure className="website-journey-visual"><JourneyIllustration stage={selectedStage} /></figure>
+          <figure className="website-journey-visual" onPointerMove={event => { if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; const bounds = event.currentTarget.getBoundingClientRect(); event.currentTarget.style.setProperty('--journey-x', `${((event.clientX - bounds.left) / bounds.width - .5) * 18}px`); event.currentTarget.style.setProperty('--journey-y', `${((event.clientY - bounds.top) / bounds.height - .5) * 12}px`) }} onPointerLeave={event => { event.currentTarget.style.removeProperty('--journey-x'); event.currentTarget.style.removeProperty('--journey-y') }}><JourneyIllustration key={selectedStage} stage={selectedStage} dark={nightMode} /></figure>
           <div className="website-journey-copy"><h3>{stage.title}</h3><p>{stage.text}</p>
             <h4>What we explore together</h4><ul>{stage.activities.map(activity => <li key={activity}><Check size={17} aria-hidden="true" />{activity}</li>)}</ul>
             <div className="website-journey-outcome"><h4>Intended outcome</h4><p>{stage.outcome}</p></div>
@@ -239,7 +249,7 @@ function ServiceLayoutComparison() {
 export default function CompanyWebsite() {
   const websiteRef = useRef<HTMLDivElement>(null)
   const legalDialogRef = useRef<HTMLDialogElement>(null)
-  const [copyrightYear] = useState(() => new Date().getFullYear())
+  const copyrightYear = 2027
   const [legalNotice, setLegalNotice] = useState<'privacy' | 'terms'>('privacy')
   const openLegalNotice = (notice: 'privacy' | 'terms') => {
     setLegalNotice(notice)
@@ -363,7 +373,7 @@ export default function CompanyWebsite() {
             <div className="website-building website-building-side" />
             <div className="website-architecture-caption"><span>VISION INTO REALITY</span><strong>Designed with purpose.<br />Built with care.</strong><small>{evening ? 'Evening atmosphere' : 'Daylight & form'}</small></div>
           </div>
-          <button className="website-scene-toggle" type="button" aria-pressed={evening} onClick={() => setEvening(!evening)}>{evening ? <Sun size={16} /> : <Moon size={16} />}{evening ? 'Show daylight' : 'See it at dusk'}</button>
+          <button className="website-scene-toggle" type="button" aria-pressed={evening} onClick={() => setEvening(!evening)}>{evening ? <Sun size={16} /> : <Moon size={16} />}{evening ? 'Show daylight' : 'Show dusk'}</button>
           </div>
         </section>
         <section className="website-about website-section" id="about" aria-labelledby="website-about-title">
@@ -383,7 +393,7 @@ export default function CompanyWebsite() {
           <ServiceLayoutComparison />
           <p className="website-draft-note"><span className="website-draft-mark" aria-hidden="true">*</span> Service scope, deliverables and responsibilities are discussed and agreed for each project. Plan approvals are subject to applicable requirements and decisions by the relevant authorities.</p>
         </section>
-        <WebsiteJourney />
+        <WebsiteJourney nightMode={nightMode} />
         <ProjectStartingPoints />
         <section className="website-section website-contact" id="contact" aria-labelledby="website-contact-title">
           <div className="website-contact-copy">

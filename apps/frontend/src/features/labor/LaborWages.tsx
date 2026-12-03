@@ -24,6 +24,7 @@ import {
   type ProjectModulePermission,
 } from "../../lib/api";
 import { currency, dateLabel, todayISO } from "../../lib/format";
+import { PaginationControls } from "../../components/PageNumberInput";
 import {
   EmptyState,
   FormActions,
@@ -35,6 +36,7 @@ import {
 } from "../../components/ui";
 import { ModalFrame } from "../../components/ModalFrame";
 import { ExportHeader } from "../../components/ExportHeader";
+import { PaymentEvidence } from "../../components/PaymentEvidence";
 
 export function LaborWages({
   project,
@@ -389,31 +391,7 @@ export function LaborWages({
           {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of{" "}
           {total}
         </span>
-        {total > pageSize && (
-          <div className="register-page-controls">
-            <button
-              className="icon-button"
-              title={`Previous ${label}`}
-              aria-label={`Previous ${label}`}
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-            >
-              ‹
-            </button>
-            <span>
-              Page {page} of {Math.ceil(total / pageSize)}
-            </span>
-            <button
-              className="icon-button"
-              title={`Next ${label}`}
-              aria-label={`Next ${label}`}
-              disabled={page >= Math.ceil(total / pageSize)}
-              onClick={() => setPage(page + 1)}
-            >
-              ›
-            </button>
-          </div>
-        )}
+        <PaginationControls page={page} pages={Math.ceil(total / pageSize)} onPageChange={setPage} label={label} />
       </div>
     );
   return (
@@ -1443,6 +1421,7 @@ export function LaborWages({
                         <th className="numeric">Amount</th>
                         <th>Method</th>
                         <th>Reference</th>
+                        <th>Evidence</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1464,6 +1443,7 @@ export function LaborWages({
                             </td>
                             <td>{payment.payment_mode}</td>
                             <td>{payment.reference || "—"}</td>
+                            <td><PaymentEvidence projectId={projectId} type="worker" paymentId={payment.id} canUpload={canAction("attach_payment_evidence")} /></td>
                           </tr>
                         ))
                       ) : (
@@ -1643,6 +1623,7 @@ export function LaborWages({
                     <th>Method</th>
                     <th>Reference</th>
                     <th>Comment</th>
+                    <th>Evidence</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1661,6 +1642,7 @@ export function LaborWages({
                         <td className="overview-comment">
                           {payment.comment || "—"}
                         </td>
+                        <td><PaymentEvidence projectId={projectId} type="contract" paymentId={payment.id} canUpload={canAction("attach_payment_evidence")} /></td>
                       </tr>
                     ))
                   ) : (

@@ -2,10 +2,10 @@ import { logClientEvent, setLoggingCsrf } from './logging'
 import { cashQuery, cashHistoryQuery, type ApprovalInput, type CashFilters, type CashInput, type CashbookData, type ResultInput, type CashHistory, type CashOptionInput, type CashOption, type BorrowingInput, type CashbookPage, type CashActivityRecord } from './cashbook'
 
 export type Page<T> = { items: T[]; page: number; page_size: number; total: number }
-export type AuditModule = 'overview' | 'procurement' | 'inventory' | 'cashflow' | 'labor' | 'audit'
+export type AuditModule = 'overview' | 'site_diary' | 'procurement' | 'inventory' | 'cashflow' | 'labor' | 'audit'
 export type ProjectAuditEntry = { id: string; username: string; name: string; occurred_at: string; activity: string; action: string; record_type: string; record_id: string | null; details: Record<string, unknown> | null }
 export type ProjectModulePermission = { access: 'allow' | 'block'; read: { export_report: boolean }; write: { mode: 'all' | 'partial'; actions: Record<string, boolean> } }
-export type ProjectPermissions = Record<'overview' | 'procurement' | 'inventory' | 'cashflow' | 'labor' | 'users', ProjectModulePermission>
+export type ProjectPermissions = Record<'overview' | 'site_diary' | 'procurement' | 'inventory' | 'cashflow' | 'labor' | 'users', ProjectModulePermission>
 export type User = { id: string; username: string; email: string | null; phone?: string | null; name: string; global_access?: boolean; global_permissions?: ProjectPermissions | null; users_permissions?: ProjectModulePermission | null; audit_permissions?: ProjectModulePermission | null; cashbook_permissions?: ProjectModulePermission | null; company_audit_permissions?: ProjectModulePermission | null; dashboard_permissions?: ProjectModulePermission; backup_permissions?: ProjectModulePermission | null; active?: boolean; assigned_project_ids?: string[]; assigned_projects?: string[]; project_permissions?: Record<string, ProjectPermissions | null>; manageable_actions?: string[]; capabilities?: string[]; permissions?: Record<string, { read: boolean; write: boolean; export_report?: boolean; reset_password?: boolean; activate_deactivate?: boolean; delete_user?: boolean; history?: boolean; create?: boolean; restore?: boolean }> }
 export type UserHistoryEntry = { id: string; action: string; entity_type: string; entity_id: string | null; occurred_at: string; actor: string; details: Record<string, unknown> | null }
 export type Project = { id: string; name: string; location: string; status: string; eligible_statuses: string[]; baseline_budget: string; contract_value?: string; actual_cost?: string; hold_reason?: string | null; currency: string; start_date: string; version: number; permissions?: ProjectPermissions | null; archived_at?: string | null; archived_by_id?: string | null; archived_by_username?: string | null; archive_reason?: string | null }
@@ -14,6 +14,9 @@ export type RBACResource = { resource: 'overview' | 'procurement' | 'inventory' 
 export type RBACMatrix = Record<string, Record<RBACResource['resource'], { read: boolean; write: boolean }>>
 export type RBACConfiguration = { roles: { name: string; description: string; is_system: boolean }[]; resources: RBACResource[]; matrix: RBACMatrix }
 export type Dashboard = { project_id: string; as_of: string; currency: string; budget: string; approved_contract_value: string; actual_cost: string; open_commitments: string; invoiced_amount: string; cash_received: string; forecast_cost: string; margin_percent: string; labor_cost_breakdown?: { contract_claims: string; direct_workers: string }; cost_breakdown: { category: string; amount: string | null; recorded: boolean }[]; monthly_costs: { month: string; amount: string }[] }
+export type SiteDiaryStatus = 'Not Started' | 'Pending' | 'Partial' | 'In Progress' | 'Completed'
+export type SiteDiaryEntry = { id: string; entry_date: string; worker_name: string | null; work_completed: string; target_date: string | null; weather: string; issues: string; status: SiteDiaryStatus | null; completed_at: string | null; version: number; recorded_by: string; recorded_at: string }
+export type SiteDiaryInput = { entry_date: string; worker_name: string; work_completed: string; target_date: string; issues: string }
 export type PurchaseOrder = { id: string; number: string; order_date: string; vendor: { id: string; name: string }; item_names: string[]; currency: string; total: string; paid_to_date: string; balance: string; payment_status: string; approval_status: string; version: number; can_edit: boolean; can_add_payment: boolean; can_view_history: boolean; image?: { filename: string; available: boolean; url: string } | null }
 export type PurchaseOrderDetail = PurchaseOrder & { lines: { id: string; item: { id: string; sku: string; name: string; category: string; unit_of_measure: string; classification: string }; description: string; quantity: string; unit_price: string; line_total: string; accepted_quantity: string; open_quantity: string }[]; image?: { filename: string; available: boolean; url: string } | null }
 export type InventoryRow = { item: { id: string; sku: string; name: string; category: string; unit_of_measure: string; classification: string }; vendor_name?: string; vendor_names?: string[]; ordered_quantity: string; open_order_quantity: string; received_quantity: string; consumed_quantity: string; available_quantity: string; unit_cost?: string; valuation?: string }
@@ -149,7 +152,7 @@ export const api = {
     }
     return { ...first, items }
   },
-  projectPage: (scope: 'current' | 'archived', page: number, pageSize: number, search: string) => request<Page<Project> & { status_counts: Record<string, number> }>(`/me/projects?scope=${scope}&page=${page}&page_size=${pageSize}&search=${encodeURIComponent(search)}`),
+  projectPage: (scope: 'current' | 'archived', page: number, pageSize: number, search: string, status = '') => request<Page<Project> & { status_counts: Record<string, number> }>(`/me/projects?scope=${scope}&page=${page}&page_size=${pageSize}&search=${encodeURIComponent(search)}${status ? `&status=${encodeURIComponent(status)}` : ''}`),
   archiveReadiness: (id: string) => request<{ blockers: string[]; can_archive: boolean; archived: boolean }>(`/projects/${id}/archive-readiness`),
   archiveProject: (id: string, archived: boolean, reason: string, version: number) => request<Project>(`/projects/${id}/archive`, json('PATCH', { archived, reason, expected_version: version })),
   createProject: (input: { name: string; location: string; baseline_budget: string; contract_value: string; start_date: string; status: 'Planning' | 'Active'; plan_comment: string; plan_document: File | null }, csrf: string) => {
@@ -168,8 +171,25 @@ export const api = {
     return request<Project>('/projects', { method: 'POST', body }, csrf)
   },
   dashboard: (id: string) => request<Dashboard>(`/projects/${id}/dashboard`),
+  siteDiary: (id: string) => request<{ items: SiteDiaryEntry[] }>(`/projects/${id}/site-diary`),
+  addSiteDiary: (id: string, input: SiteDiaryInput) => request<{ id: string }>(`/projects/${id}/site-diary`, json('POST', input)),
+  updateSiteDiary: (id: string, entryId: string, input: SiteDiaryInput, expectedVersion: number) => request<{ id: string; version: number }>(`/projects/${id}/site-diary/${entryId}`, json('PUT', { ...input, expected_version: expectedVersion })),
+  updateSiteDiaryStatus: (id: string, entryId: string, status: SiteDiaryStatus, expectedVersion: number) => request<{ id: string; status: SiteDiaryStatus; version: number }>(`/projects/${id}/site-diary/${entryId}/status`, json('PATCH', { status, expected_version: expectedVersion })),
+  paymentEvidence: (projectId: string, type: 'vendor' | 'worker' | 'contract', paymentId: string) => request<{ items: { id: string; filename: string; uploaded_at: string }[] }>(`/projects/${projectId}/payment-evidence/${type}/${paymentId}`),
+  uploadPaymentEvidence: (projectId: string, type: 'vendor' | 'worker' | 'contract', paymentId: string, file: File) => {
+    const body = new FormData()
+    body.set('document', file)
+    return request<{ id: string; filename: string }>(`/projects/${projectId}/payment-evidence/${type}/${paymentId}`, { method: 'POST', body })
+  },
   valueHistory: (id: string) => request<Page<{ id: string; changed_at: string; previous_value: string; new_value: string; changed_by: string; filename: string; comment: string }>>(`/projects/${id}/value-history`),
-  documents: (id: string) => request<Page<{ id: string; filename: string; content_type: string; uploaded_at: string; uploaded_by: string; comment: string; current_value: string | null; new_estimate: string | null }>>(`/projects/${id}/documents`),
+  documents: (id: string) => request<Page<{ id: string; filename: string; content_type: string; category: string; uploaded_at: string; uploaded_by: string; comment: string; current_value: string | null; new_estimate: string | null }>>(`/projects/${id}/documents`),
+  uploadProjectDocument: (id: string, file: File, category: string, comment: string) => {
+    const body = new FormData()
+    body.set('document', file)
+    body.set('category', category)
+    body.set('comment', comment)
+    return request<{ id: string; filename: string }>(`/projects/${id}/documents/register`, { method: 'POST', body })
+  },
   uploadPlan: (id: string, file: File, comment: string, currentValue: string, newEstimate: string) => {
     const body = new FormData()
     body.set('plan_document', file)

@@ -6,7 +6,7 @@
 
 The left menu has two groups, in this order:
 
-- **PROJECT:** Projects, Overview, Procurement, Inventory, Cash flow,
+- **PROJECT:** Projects, Overview, Daily site diary, Procurement, Inventory, Cash flow,
   Labor and Wages, Audit Log.
 - **COMPANY:** Company Cashbook, Company Audit Log, Users.
 
@@ -25,6 +25,7 @@ ordinary data refreshes within the same page do not reset its scroll position.
 |---|---|---|
 | Projects | No | Choose a project; view portfolio; start New Project |
 | Overview | Yes | Project health, costs, status and plan documents |
+| Daily site diary | Yes | Worker assignments, target dates and site issues |
 | Procurement | Yes | Purchase orders and vendor payments |
 | Inventory | Yes | Ordered/received/used materials and stock ledger |
 | Cash flow | Yes | Client billing applications and cash receipts |
@@ -57,11 +58,12 @@ Planning/Active initial status, and an optional initial plan file/comment.
 
 ### Current Projects and Archived Projects
 
-Projects has exactly two tabs. **Current Projects** contains every non-archived
+Projects has two archive-scope tabs. **Current Projects** contains every non-archived
 project, including Planning, On Hold, Completed and Cancelled. **Archived Projects**
 contains only archived projects. Archive is a visibility/read-only setting, not
-a replacement status. Project search and 10/25/50/100-row pagination run on the
-server; summary tiles cover matching projects across all pages.
+a replacement status. Within each scope, status tabs filter the project cards.
+Project search, status filtering and 10/25/50/100-row pagination run on the server;
+summary tiles cover matching projects across all pages.
 
 Archived projects are excluded from the normal WORKSPACE selector. Open them
 through Archived Projects; existing project access and read/download permissions
@@ -97,6 +99,9 @@ projects keep contributing their latest approved projection once to company tota
 - Plan documents, downloadable through the Download icon.
 - Current project status and status-change history.
 - Project value history associated with revised plans.
+- **Pending actions** summarizes outstanding vendor payments, client billing, worker payments, certified claim payments and pending labor reviews from modules the user can access. Open the corresponding module to act on an item.
+- **Budget tracking** compares recorded costs with the project's approved budget and highlights an overrun. It uses the existing cost calculation; it is not a category-level budget or cash-balance calculation.
+- **Project documents** stores categorized agreements, drawings, site records and other files separately from plan revisions. Uploading requires the Overview **Upload Plan Document** action and does not change the contract value. The register does not currently link document versions.
 
 Permissioned actions: Download Report, Quick Entry, Upload Plan Document, Update
 Status, Archive / UnArchive Project. Quick Entry currently opens purchase-order creation; the actual save
@@ -104,6 +109,26 @@ also requires Procurement create/edit permission.
 
 Users allowed only Overview can still export it. Restricted Procurement/Cash flow
 sections remain empty; they should not trigger forbidden data requests.
+
+## Daily site diary
+
+Records a worker, start date, work to be completed, target date and optional
+issues to resolve before starting. Worker names are entered as text and do not
+grant access to labor records. Previously entered worker names are suggested.
+Search or filter entries by start date and status in the
+table header. Results show 20 entries per page by default,
+with 50 and 100 also available. Download Report prints all matching entries,
+not just the current page, and requires the Daily site diary Download Report permission.
+The page uses Daily site diary access; adding or editing an entry requires the
+**Add / Edit Site Diary Entries** action. Existing profiles without a separate
+diary setting inherit their Overview permission. Archived projects are
+read-only. Earlier diary notes remain available, including their recorded weather;
+editing an earlier note requires a worker and target date. Entries do not
+currently support photos. New entries start at **Not Started**; use the status
+action to set **Pending**, **Partial**, **In Progress**, or **Completed**. Deadline
+indicators identify overdue work, work due today, and completion against target.
+Entries created before status tracking show **Not recorded** until an authorized
+user sets a status; older completed entries without a completion time do not infer one.
 
 ## Procurement
 
@@ -117,6 +142,7 @@ pagination (10, 20, 50, 100, 200).
 - Edit eligible POs using the same **Create / Edit Purchase Order** grant.
 - Add installments through the independent **Add Payment** grant.
 - Review payment history even when no write action is granted.
+- Open payment evidence from a payment's history. Uploading an attachment requires the Procurement **Attach Payment Evidence** action; PDF, PNG and JPG files are supported.
 - Fully paid orders keep the existing edit/payment restrictions.
 - Optional PO images accept PNG/JPG/WEBP up to 10 MB.
 
@@ -171,6 +197,7 @@ summary exposes zero retention values rather than a full retention workflow.
 
 The screen contains contracts, review items, change history, contract files,
 workers, work records and wage payments. Searches and pagination are section-specific.
+Worker and certified-claim payment records also provide evidence attachments. Uploading requires the Labor and Wages **Attach Payment Evidence** action.
 
 Permissions cover new contracts, add/edit/deactivate worker, log/pay work, and
 contract/history-file downloads. Approval/review actions are mapped to the

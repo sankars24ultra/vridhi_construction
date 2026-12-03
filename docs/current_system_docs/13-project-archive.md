@@ -2,7 +2,7 @@
 
 [Documentation home](README.md) | [Module guide](02-module-guide.md#current-projects-and-archived-projects) |
 [Permissions](04-users-and-permissions.md#project-archive-action) |
-[Illustrated PowerPoint](training-illustrated.pptx) (slides 64-75)
+[Illustrated PowerPoint](training-illustrated.pptx) (slides 75-86)
 
 Feature update: 31 October 2026. Screens in the deck use isolated synthetic
 training data; project names, amounts, users and dates are illustrative.

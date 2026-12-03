@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Download, Eye, History, KeyRound, Pencil, Plus, Search, Trash2, UserCheck, UserX } from "lucide-react";
+import { Download, Eye, History, KeyRound, Pencil, Plus, Search, Trash2, UserCheck, UserX } from "lucide-react";
 import {
   ApiError,
   api,
@@ -13,6 +13,7 @@ import {
   PanelHeading,
   QueryError,
 } from "../../components/ui";
+import { PaginationControls } from "../../components/PageNumberInput";
 import { ModalFrame } from "../../components/ModalFrame";
 import { ExportHeader } from "../../components/ExportHeader";
 import { statusClass } from "../../lib/format";
@@ -30,11 +31,17 @@ const projectModules = [
     ],
   },
   {
+    id: "site_diary",
+    label: "Daily site diary",
+    actions: [{ id: "add_site_diary", label: "Add / Edit Site Diary Entries" }],
+  },
+  {
     id: "procurement",
     label: "Procurement",
     actions: [
       { id: "new_purchase_order", label: "Create / Edit Purchase Order" },
       { id: "add_payment", label: "Add Payment" },
+      { id: "attach_payment_evidence", label: "Attach Payment Evidence" },
     ],
   },
   {
@@ -61,6 +68,7 @@ const projectModules = [
       { id: "add_worker", label: "Add Worker" },
       { id: "log_weekly_work", label: "Log Weekly Work" },
       { id: "pay_weekly_work", label: "Pay Weekly Work" },
+      { id: "attach_payment_evidence", label: "Attach Payment Evidence" },
       { id: "edit_worker", label: "Edit Worker" },
       { id: "deactivate_worker", label: "Deactivate Worker" },
       { id: "download_contract_files", label: "Download Contract Files" },
@@ -107,6 +115,11 @@ function defaultProjectPermissions(sharedAccess = false): ProjectPermissions {
       },
     ]),
   ) as ProjectPermissions;
+}
+
+function normalizedProjectPermissions(profile?: ProjectPermissions | null): ProjectPermissions {
+  const defaults = defaultProjectPermissions()
+  return { ...defaults, ...profile, site_diary: profile?.site_diary || profile?.overview || defaults.site_diary }
 }
 
 export function UserDetails({ user, projectNames }: { user: User; projectNames: Record<string, string> }) {
@@ -158,7 +171,7 @@ export function UserDetails({ user, projectNames }: { user: User; projectNames: 
       <h3>{profile.name}</h3>
       <div className="table-scroll"><table className="data-table"><thead><tr><th>Module</th><th>Access</th><th>Export</th><th>Write actions</th></tr></thead><tbody>
         {projectModules.filter((module) => module.id !== "users").map((module) => {
-          const permission = profile.permissions?.[module.id];
+          const permission = module.id === "site_diary" ? profile.permissions?.site_diary || profile.permissions?.overview : profile.permissions?.[module.id];
           const allowed = permission?.access === "allow";
           return <tr key={module.id}><td>{module.label}</td><td>{allowed ? "Allowed" : "Blocked"}</td><td>{allowed && permission.read.export_report ? "Allowed" : "Blocked"}</td><td>{!allowed ? "None" : permission.write.mode === "all" ? "All" : module.actions.filter((action) => permission.write.actions[action.id]).map((action) => action.label).join(', ') || "None"}</td></tr>;
         })}
@@ -171,16 +184,18 @@ function UserHistoryTable({ user, projectNames }: { user: User; projectNames: Re
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+  const [selectedHistory, setSelectedHistory] = useState<{ action: string; changes: string[] } | null>(null);
   const history = useQuery({ queryKey: ["users", user.id, "history", page, pageSize, search], queryFn: () => api.userHistory(user.id, page, pageSize, search) });
   const total = history.data?.total || 0;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return <>
     <div className="register-tools"><div className="search-wrap"><Search size={15} /><input aria-label="Search user history" placeholder="Search history" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></div></div>
     <div className="table-scroll"><table className="data-table"><thead><tr><th>Date</th><th>Action</th><th>Performed by</th><th>Record</th><th>Details</th></tr></thead><tbody>
-      {history.isLoading ? <tr><td colSpan={5}><div className="loading-line" /></td></tr> : history.data?.items.length ? history.data.items.map((entry) => <tr key={entry.id}><td>{new Date(entry.occurred_at).toLocaleString("en-IN")}</td><td>{entry.action.replaceAll("_", " ")}</td><td>{entry.actor}</td><td>{entry.entity_type}</td><td><details><summary>View changes</summary><ul className="user-history-details">{userHistoryChanges(entry.action, entry.details, projectNames).map((change, index) => <li key={index}>{change}</li>)}</ul></details></td></tr>) : <tr><td colSpan={5}><EmptyState title={search ? "No matching history" : "No history recorded"} note="" /></td></tr>}
+      {history.isLoading ? <tr><td colSpan={5}><div className="loading-line" /></td></tr> : history.data?.items.length ? history.data.items.map((entry) => <tr key={entry.id}><td>{new Date(entry.occurred_at).toLocaleString("en-IN")}</td><td>{entry.action.replaceAll("_", " ")}</td><td>{entry.actor}</td><td>{entry.entity_type}</td><td><button type="button" className="text-action" onClick={() => setSelectedHistory({ action: entry.action, changes: userHistoryChanges(entry.action, entry.details, projectNames) })}>View changes</button></td></tr>) : <tr><td colSpan={5}><EmptyState title={search ? "No matching history" : "No history recorded"} note="" /></td></tr>}
     </tbody></table></div>
     <QueryError error={history.error} onRetry={() => void history.refetch()} />
-    <div className="register-pagination"><label>Rows per page <select aria-label="History rows per page" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>{[5, 10, 20, 50].map((size) => <option key={size} value={size}>{size}</option>)}</select></label><span>{total} records · Page {page} of {pages}</span><div className="row-actions"><button type="button" className="icon-button" title="Previous history page" aria-label="Previous history page" disabled={page <= 1 || history.isFetching} onClick={() => setPage(page - 1)}><ChevronLeft size={16} /></button><button type="button" className="icon-button" title="Next history page" aria-label="Next history page" disabled={page >= pages || history.isFetching} onClick={() => setPage(page + 1)}><ChevronRight size={16} /></button></div></div>
+    <div className="register-pagination"><label>Rows per page <select aria-label="History rows per page" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>{[5, 10, 20, 50].map((size) => <option key={size} value={size}>{size}</option>)}</select></label><span>{total} records</span><PaginationControls page={page} pages={pages} disabled={history.isFetching} onPageChange={setPage} label="History records" /></div>
+    {selectedHistory && <ModalFrame title="History changes" onClose={() => setSelectedHistory(null)}><div className="user-history-modal"><h3>Action</h3><p className="user-history-action-label">{selectedHistory.action.replaceAll("_", " ")}</p><h3>Details</h3><div className="user-history-modal-details">{selectedHistory.changes.length ? <ul className="user-history-details">{selectedHistory.changes.map((change, index) => <li key={index}>{change}</li>)}</ul> : <p className="muted-cell">No change details recorded.</p>}</div></div></ModalFrame>}
   </>;
 }
 
@@ -401,7 +416,7 @@ export function UsersView({
       },
     });
     setGlobalPermissionDraft(
-      target?.global_permissions || (hasSharedProfile ? firstProfile : null) || defaultProjectPermissions(),
+      normalizedProjectPermissions(target?.global_permissions || (hasSharedProfile ? firstProfile : null)),
     );
     setUserProjectIds(ids);
     setActivePermissionProjectId(ids[0] || "");
@@ -409,7 +424,7 @@ export function UsersView({
       Object.fromEntries(
         ids.map((id) => [
           id,
-          target?.project_permissions?.[id] || defaultProjectPermissions(),
+          normalizedProjectPermissions(target?.project_permissions?.[id]),
         ]),
       ),
     );

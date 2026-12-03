@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowDownLeft, ChevronLeft, ChevronRight, CircleDollarSign, Download, FileText, Plus, Search, WalletCards } from 'lucide-react'
+import { ArrowDownLeft, CircleDollarSign, Download, FileText, Plus, Search, WalletCards } from 'lucide-react'
 import { api, type Project } from '../../lib/api'
 import { currency, dateLabel, todayISO } from '../../lib/format'
 import { EmptyState, FormActions, Kpi, MutationError, PageTitle, PanelHeading, QueryError } from '../../components/ui'
 import { ExportHeader } from '../../components/ExportHeader'
+import { PaginationControls } from '../../components/PageNumberInput'
 
 export function CashFlow({ project, projectId, canWrite = true, canRecordReceipt = canWrite, canCreateApplication = canWrite, canExport = true, onRecordReceipt, onNewApplication }: { project?: Project; projectId: string; canWrite?: boolean; canRecordReceipt?: boolean; canCreateApplication?: boolean; canExport?: boolean; onRecordReceipt: () => void; onNewApplication?: () => void }) {
   const [appSearch, setAppSearch] = useState('')
@@ -75,7 +76,7 @@ export function CashFlow({ project, projectId, canWrite = true, canRecordReceipt
           </div>
         }
       />
-      <div className="table-scroll"><table className="data-table"><thead><tr><th>Application</th><th>Description</th><th>Submitted</th><th className="numeric">Billed</th><th className="numeric">Received</th><th className="numeric">Outstanding</th></tr></thead><tbody>{cashFlow.isLoading ? <tr><td colSpan={6}><div className="loading-line" /></td></tr> : paginatedApplications.length ? paginatedApplications.map(application => <tr key={application.id}><td className="strong-cell">{application.application_number}</td><td>{application.description}</td><td>{dateLabel(application.submitted_date)}</td><td className="numeric">{currency(application.billed_amount, data?.currency)}</td><td className="numeric">{currency(application.received_amount, data?.currency)}</td><td className="numeric">{currency(application.outstanding_amount, data?.currency)}</td></tr>) : <tr><td colSpan={6}><EmptyState title={appSearch ? "No matching billing applications" : "No billing applications"} note={appSearch ? "Try adjusting your search query." : "Submit a billing application before allocating a receipt to it."} /></td></tr>}</tbody></table></div>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Application</th><th>Description</th><th>Submitted</th><th className="numeric">Billed</th><th className="numeric">Received</th><th className="numeric">Outstanding</th></tr></thead><tbody>{cashFlow.isLoading ? <tr><td colSpan={6}><div className="loading-line" /></td></tr> : paginatedApplications.length ? paginatedApplications.map(application => <tr key={application.id}><td>{application.application_number}</td><td>{application.description}</td><td>{dateLabel(application.submitted_date)}</td><td className="numeric">{currency(application.billed_amount, data?.currency)}</td><td className="numeric">{currency(application.received_amount, data?.currency)}</td><td className="numeric">{currency(application.outstanding_amount, data?.currency)}</td></tr>) : <tr><td colSpan={6}><EmptyState title={appSearch ? "No matching billing applications" : "No billing applications"} note={appSearch ? "Try adjusting your search query." : "Submit a billing application before allocating a receipt to it."} /></td></tr>}</tbody></table></div>
       <div className="register-pagination">
         <label>
           Rows per page
@@ -97,29 +98,7 @@ export function CashFlow({ project, projectId, canWrite = true, canRecordReceipt
         <span>
           {appTotal ? `${(currentAppPage - 1) * appPageSize + 1}–${Math.min(currentAppPage * appPageSize, appTotal)} of ${appTotal}` : '0 of 0'}
         </span>
-        <div className="register-page-controls">
-          <button
-            className="icon-button"
-            title="Previous page"
-            aria-label="Previous page"
-            disabled={currentAppPage <= 1}
-            onClick={() => setAppPage(prev => Math.max(1, prev - 1))}
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span>
-            Page {currentAppPage} of {appTotalPages}
-          </span>
-          <button
-            className="icon-button"
-            title="Next page"
-            aria-label="Next page"
-            disabled={currentAppPage >= appTotalPages}
-            onClick={() => setAppPage(prev => Math.min(appTotalPages, prev + 1))}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
+        <PaginationControls page={currentAppPage} pages={appTotalPages} onPageChange={setAppPage} label="Billing applications" />
       </div>
     </section>
     <section className="panel table-panel">
@@ -140,7 +119,7 @@ export function CashFlow({ project, projectId, canWrite = true, canRecordReceipt
           </div>
         }
       />
-      <div className="table-scroll"><table className="data-table"><thead><tr><th>Application</th><th>Description</th><th>Received</th><th className="numeric">Amount</th><th>Method</th><th>Reference</th><th>Recorded by</th></tr></thead><tbody>{cashFlow.isLoading ? <tr><td colSpan={7}><div className="loading-line" /></td></tr> : paginatedReceipts.length ? paginatedReceipts.map(receipt => <tr key={receipt.id}><td className="strong-cell">{receipt.application_number || 'Unallocated'}</td><td>{receipt.application_description || '—'}</td><td>{dateLabel(receipt.received_date)}</td><td className="numeric strong-cell">{currency(receipt.amount, data?.currency)}</td><td>{receipt.payment_method}</td><td>{receipt.reference || receipt.comment || '—'}</td><td>{receipt.recorded_by}</td></tr>) : <tr><td colSpan={7}><EmptyState title={receiptSearch ? "No matching client receipts" : "No client receipts recorded"} note={receiptSearch ? "Try adjusting your search query." : "Record each client payment to build the project cash-flow history."} /></td></tr>}</tbody></table></div>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Application</th><th>Description</th><th>Received</th><th className="numeric">Amount</th><th>Method</th><th>Reference</th><th>Recorded by</th></tr></thead><tbody>{cashFlow.isLoading ? <tr><td colSpan={7}><div className="loading-line" /></td></tr> : paginatedReceipts.length ? paginatedReceipts.map(receipt => <tr key={receipt.id}><td>{receipt.application_number || 'Unallocated'}</td><td>{receipt.application_description || '—'}</td><td>{dateLabel(receipt.received_date)}</td><td className="numeric strong-cell">{currency(receipt.amount, data?.currency)}</td><td>{receipt.payment_method}</td><td>{receipt.reference || receipt.comment || '—'}</td><td>{receipt.recorded_by}</td></tr>) : <tr><td colSpan={7}><EmptyState title={receiptSearch ? "No matching client receipts" : "No client receipts recorded"} note={receiptSearch ? "Try adjusting your search query." : "Record each client payment to build the project cash-flow history."} /></td></tr>}</tbody></table></div>
       <div className="register-pagination">
         <label>
           Rows per page
@@ -162,29 +141,7 @@ export function CashFlow({ project, projectId, canWrite = true, canRecordReceipt
         <span>
           {receiptTotal ? `${(currentReceiptPage - 1) * receiptPageSize + 1}–${Math.min(currentReceiptPage * receiptPageSize, receiptTotal)} of ${receiptTotal}` : '0 of 0'}
         </span>
-        <div className="register-page-controls">
-          <button
-            className="icon-button"
-            title="Previous page"
-            aria-label="Previous page"
-            disabled={currentReceiptPage <= 1}
-            onClick={() => setReceiptPage(prev => Math.max(1, prev - 1))}
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span>
-            Page {currentReceiptPage} of {receiptTotalPages}
-          </span>
-          <button
-            className="icon-button"
-            title="Next page"
-            aria-label="Next page"
-            disabled={currentReceiptPage >= receiptTotalPages}
-            onClick={() => setReceiptPage(prev => Math.min(receiptTotalPages, prev + 1))}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
+        <PaginationControls page={currentReceiptPage} pages={receiptTotalPages} onPageChange={setReceiptPage} label="Client receipts" />
       </div>
     </section>
   </div>
@@ -195,16 +152,19 @@ export function CashReceiptForm({ projectId, csrf, onCancel, onSaved }: { projec
   const applications = cashFlow.data?.applications || []
   const [form, setForm] = useState({ billing_entry_id: '', received_date: todayISO, amount: '', payment_method: 'Bank transfer' as 'Bank transfer' | 'Cheque' | 'Cash' | 'Gpay' | 'Other', reference: '', comment: '' })
   const mutation = useMutation({ mutationFn: () => api.recordCashReceipt(projectId, { ...form, billing_entry_id: form.billing_entry_id || undefined }, csrf), onSuccess: onSaved })
-  return <form className="form-grid" onSubmit={event => { event.preventDefault(); mutation.mutate() }}>
+  const amount = Number(form.amount)
+  const application = applications.find(item => item.id === form.billing_entry_id)
+  const valid = Boolean(form.received_date && form.amount.trim() && Number.isFinite(amount) && amount > 0 && /^\d+(\.\d{1,2})?$/.test(form.amount) && form.payment_method && (!form.billing_entry_id || application && amount <= Number(application.outstanding_amount)))
+  return <form className="form-grid" onSubmit={event => { event.preventDefault(); if (valid && !cashFlow.isLoading && !cashFlow.isError && !mutation.isPending) mutation.mutate() }}>
     <label className="field full">Billing application (optional)<select value={form.billing_entry_id} onChange={event => setForm({ ...form, billing_entry_id: event.target.value })}><option value="">Unallocated client receipt</option>{applications.filter(application => Number(application.outstanding_amount) > 0).map(application => <option key={application.id} value={application.id}>{application.application_number} · {application.description} · remaining {currency(application.outstanding_amount)}</option>)}</select></label>
-    <label className="field">Received date<input required type="date" value={form.received_date} onChange={event => setForm({ ...form, received_date: event.target.value })} /></label>
-    <label className="field">Amount received<input required type="number" min="0.01" step="0.01" value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} /></label>
-    <label className="field">Payment method<select value={form.payment_method} onChange={event => setForm({ ...form, payment_method: event.target.value as typeof form.payment_method })}><option>Bank transfer</option><option>Cheque</option><option>Cash</option><option>Gpay</option><option>Other</option></select></label>
+    <label className="field">Received date *<input required type="date" value={form.received_date} onChange={event => setForm({ ...form, received_date: event.target.value })} /></label>
+    <label className="field">Amount received *<input required type="number" min="0.01" step="0.01" value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} /></label>
+    <label className="field">Payment method *<select required value={form.payment_method} onChange={event => setForm({ ...form, payment_method: event.target.value as typeof form.payment_method })}><option>Bank transfer</option><option>Cheque</option><option>Cash</option><option>Gpay</option><option>Other</option></select></label>
     <label className="field">Reference<input maxLength={100} value={form.reference} onChange={event => setForm({ ...form, reference: event.target.value })} placeholder="Transaction or cheque number" /></label>
     <label className="field full">Comment<textarea maxLength={500} value={form.comment} onChange={event => setForm({ ...form, comment: event.target.value })} /></label>
     {cashFlow.error && <QueryError error={cashFlow.error} onRetry={() => void cashFlow.refetch()} />}
     <MutationError error={mutation.error} />
-    <FormActions onCancel={onCancel} busy={mutation.isPending || cashFlow.isLoading} submit="Save receipt" />
+    <FormActions onCancel={onCancel} busy={mutation.isPending || cashFlow.isLoading} disabled={!valid || cashFlow.isError} submit="Save receipt" />
   </form>
 }
 

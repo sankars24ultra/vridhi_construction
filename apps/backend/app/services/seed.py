@@ -8,6 +8,7 @@ from argon2 import extract_parameters
 RBAC_RESOURCES = {
     "overview": ("Overview", "Project overview and financial summaries"),
     "site_diary": ("Daily site diary", "Project work assignments and diary records"),
+    "handover": ("Handover and Warranties", "Project handover and warranty records"),
     "procurement": ("Procurement", "Purchase orders and vendor payments"),
     "inventory": ("Inventory", "Site stock and inventory movements"),
     "cashflow": ("Cashflow", "Client billing and receipts"),

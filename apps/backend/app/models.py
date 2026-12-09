@@ -272,6 +272,16 @@ class SiteDiaryEntry(Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class HandoverRecord(Base, TimestampMixin):
+    __tablename__ = "handover_records"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"), index=True)
+    kind: Mapped[str] = mapped_column(String(24), index=True)
+    data: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_by_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+
+
 class ProjectDocument(Base):
     __tablename__ = "project_documents"
 

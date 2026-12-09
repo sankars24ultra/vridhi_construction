@@ -2,10 +2,13 @@ import { logClientEvent, setLoggingCsrf } from './logging'
 import { cashQuery, cashHistoryQuery, type ApprovalInput, type CashFilters, type CashInput, type CashbookData, type ResultInput, type CashHistory, type CashOptionInput, type CashOption, type BorrowingInput, type CashbookPage, type CashActivityRecord } from './cashbook'
 
 export type Page<T> = { items: T[]; page: number; page_size: number; total: number }
-export type AuditModule = 'overview' | 'site_diary' | 'procurement' | 'inventory' | 'cashflow' | 'labor' | 'audit'
+export type AuditModule = 'overview' | 'site_diary' | 'handover' | 'procurement' | 'inventory' | 'cashflow' | 'labor' | 'audit'
 export type ProjectAuditEntry = { id: string; username: string; name: string; occurred_at: string; activity: string; action: string; record_type: string; record_id: string | null; details: Record<string, unknown> | null }
 export type ProjectModulePermission = { access: 'allow' | 'block'; read: { export_report: boolean }; write: { mode: 'all' | 'partial'; actions: Record<string, boolean> } }
-export type ProjectPermissions = Record<'overview' | 'site_diary' | 'procurement' | 'inventory' | 'cashflow' | 'labor' | 'users', ProjectModulePermission>
+export type ProjectPermissions = Record<'overview' | 'site_diary' | 'handover' | 'procurement' | 'inventory' | 'cashflow' | 'labor' | 'users', ProjectModulePermission>
+export type HandoverKind = 'checklist' | 'acceptance' | 'warranties' | 'issues'
+export type HandoverRecord = { id: string; kind: HandoverKind; data: Record<string, string>; version: number; created_by: string; created_at: string | null; updated_by: string | null; updated_at: string | null }
+export type HandoverHistoryEntry = { id: string; action: string; actor: string; occurred_at: string; details: { before?: Record<string, string>; after?: Record<string, string> } }
 export type User = { id: string; username: string; email: string | null; phone?: string | null; name: string; global_access?: boolean; global_permissions?: ProjectPermissions | null; users_permissions?: ProjectModulePermission | null; audit_permissions?: ProjectModulePermission | null; cashbook_permissions?: ProjectModulePermission | null; company_audit_permissions?: ProjectModulePermission | null; dashboard_permissions?: ProjectModulePermission; backup_permissions?: ProjectModulePermission | null; active?: boolean; assigned_project_ids?: string[]; assigned_projects?: string[]; project_permissions?: Record<string, ProjectPermissions | null>; manageable_actions?: string[]; capabilities?: string[]; permissions?: Record<string, { read: boolean; write: boolean; export_report?: boolean; reset_password?: boolean; activate_deactivate?: boolean; delete_user?: boolean; history?: boolean; create?: boolean; restore?: boolean }> }
 export type UserHistoryEntry = { id: string; action: string; entity_type: string; entity_id: string | null; occurred_at: string; actor: string; details: Record<string, unknown> | null }
 export type Project = { id: string; name: string; location: string; status: string; eligible_statuses: string[]; baseline_budget: string; contract_value?: string; actual_cost?: string; hold_reason?: string | null; currency: string; start_date: string; version: number; permissions?: ProjectPermissions | null; archived_at?: string | null; archived_by_id?: string | null; archived_by_username?: string | null; archive_reason?: string | null }
@@ -102,6 +105,9 @@ export type RestorePreview = { upload_id: string; file: string; preview: { creat
 const json = (method: string, value?: unknown): RequestInit => ({ method, body: value === undefined ? undefined : JSON.stringify(value) })
 
 export const api = {
+  handoverRecords: (projectId: string, kind: HandoverKind) => request<{ items: HandoverRecord[] }>(`/projects/${projectId}/handover/${kind}`),
+  handoverHistory: (projectId: string, kind: HandoverKind, recordId: string, page: number, pageSize: number) => request<Page<HandoverHistoryEntry>>(`/projects/${projectId}/handover/${kind}/${recordId}/history?page=${page}&page_size=${pageSize}`),
+  saveHandover: (projectId: string, kind: HandoverKind, data: Record<string, string>, record?: HandoverRecord) => request<HandoverRecord>(`/projects/${projectId}/handover/${kind}${record ? `/${record.id}` : ''}`, json(record ? 'PUT' : 'POST', { data, ...(record ? { expected_version: record.version } : {}) })),
   backupStatus: () => request<BackupStatus>('/backup/status'),
   startBackup: (passphrase: string, csrf: string) => request<BackupJob>('/backup/jobs', json('POST', { passphrase }), csrf),
   backupJob: (jobId: string) => request<BackupJob>(`/backup/jobs/${encodeURIComponent(jobId)}`),

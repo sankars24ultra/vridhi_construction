@@ -36,6 +36,11 @@ const projectModules = [
     actions: [{ id: "add_site_diary", label: "Add / Edit Site Diary Entries" }],
   },
   {
+    id: "handover",
+    label: "Handover & Warranties",
+    actions: [{ id: "manage_handover", label: "Add / Edit Handover and Warranty Records" }],
+  },
+  {
     id: "procurement",
     label: "Procurement",
     actions: [
@@ -119,7 +124,7 @@ function defaultProjectPermissions(sharedAccess = false): ProjectPermissions {
 
 function normalizedProjectPermissions(profile?: ProjectPermissions | null): ProjectPermissions {
   const defaults = defaultProjectPermissions()
-  return { ...defaults, ...profile, site_diary: profile?.site_diary || profile?.overview || defaults.site_diary }
+  return { ...defaults, ...profile, site_diary: profile?.site_diary || profile?.overview || defaults.site_diary, handover: profile?.handover || defaults.handover }
 }
 
 export function UserDetails({ user, projectNames }: { user: User; projectNames: Record<string, string> }) {
@@ -961,7 +966,22 @@ export function UsersView({
                                   : "Blocked"}
                               </span>
                             </summary>
-                            <div className="project-permission-access">
+                            {module.id === "handover" ? (
+                              <div className="project-permission-subsection">
+                                <label>
+                                  <input type="checkbox" checked={permission.access === "allow"} onChange={(event) => updatePermission((value) => ({ ...value, access: event.target.checked ? "allow" : "block" }))} />
+                                  View Handover &amp; Warranties
+                                </label>
+                                <label>
+                                  <input type="checkbox" disabled={permission.access !== "allow"} checked={permission.access === "allow" && (permission.write.mode === "all" || permission.write.actions.manage_handover === true)} onChange={(event) => updatePermission((value) => ({ ...value, write: { ...value.write, mode: "partial", actions: { ...value.write.actions, manage_handover: event.target.checked } } }))} />
+                                  Add / Edit Handover and Warranty Records
+                                </label>
+                                <label>
+                                  <input type="checkbox" disabled={permission.access !== "allow"} checked={permission.access === "allow" && permission.read.export_report} onChange={(event) => updatePermission((value) => ({ ...value, read: { ...value.read, export_report: event.target.checked } }))} />
+                                  Download Report
+                                </label>
+                              </div>
+                            ) : <><div className="project-permission-access">
                               <strong>Access</strong>
                               <label>
                                 <input
@@ -1089,7 +1109,7 @@ export function UsersView({
                                   </div>
                                 </div>
                               </>
-                            )}
+                            )}</>}
                           </details>
                         );
                       })}

@@ -5,7 +5,7 @@ const fieldNames: Record<string, string> = {
   active: 'Account status', global_access: 'Global access', access: 'Access',
   export_report: 'Download Report', mode: 'Write access', add_user: 'Add/Edit users',
   reset_password: 'Reset Password', activate_deactivate: 'Activate/Deactivate',
-  delete_user: 'Delete users', history: 'History', overview: 'Overview', site_diary: 'Daily site diary',
+  delete_user: 'Delete users', history: 'History', overview: 'Overview', site_diary: 'Daily site diary', handover: 'Handover & Warranties', manage_handover: 'Add / Edit Handover and Warranty Records',
   procurement: 'Procurement', inventory: 'Inventory', cashflow: 'Cash flow',
   labor: 'Labor and Wages', users: 'Users page', new_purchase_order: 'Create/Edit Purchase Order',
   edit_purchase_order: 'Edit Purchase Order', add_payment: 'Add Payment', attach_payment_evidence: 'Attach Payment Evidence',

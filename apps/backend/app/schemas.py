@@ -80,6 +80,7 @@ class ProjectModulePermissions(BaseModel):
 class ProjectPermissions(BaseModel):
     overview: ProjectModulePermissions
     site_diary: ProjectModulePermissions | None = None
+    handover: ProjectModulePermissions | None = None
     procurement: ProjectModulePermissions
     inventory: ProjectModulePermissions
     cashflow: ProjectModulePermissions

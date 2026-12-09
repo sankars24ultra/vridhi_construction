@@ -6,7 +6,7 @@
 
 The left menu has two groups, in this order:
 
-- **PROJECT:** Projects, Overview, Daily site diary, Procurement, Inventory, Cash flow,
+- **PROJECT:** Projects, Overview, Daily site diary, Handover & Warranties, Procurement, Inventory, Cash flow,
   Labor and Wages, Audit Log.
 - **COMPANY:** Company Cashbook, Company Audit Log, Users.
 
@@ -26,6 +26,7 @@ ordinary data refreshes within the same page do not reset its scroll position.
 | Projects | No | Choose a project; view portfolio; start New Project |
 | Overview | Yes | Project health, costs, status and plan documents |
 | Daily site diary | Yes | Worker assignments, target dates and site issues |
+| Handover & Warranties | Yes | Handover checklist, client acceptance, warranty coverage and follow-up |
 | Procurement | Yes | Purchase orders and vendor payments |
 | Inventory | Yes | Ordered/received/used materials and stock ledger |
 | Cash flow | Yes | Client billing applications and cash receipts |
@@ -129,6 +130,29 @@ action to set **Pending**, **Partial**, **In Progress**, or **Completed**. Deadl
 indicators identify overdue work, work due today, and completion against target.
 Entries created before status tracking show **Not recorded** until an authorized
 user sets a status; older completed entries without a completion time do not infer one.
+
+## Handover & Warranties
+
+The selected project's closeout register has separate tabs for the handover checklist,
+client acceptance, warranties and warranty issues. The summary shows open and overdue
+handover items, warranties expiring within 90 days, and open warranty issues. Warranty
+issues must reference a warranty in the same project. Coverage and dates come from the
+relevant agreement. Action / resolution is required for warranty issues; older issues
+without it remain readable and require a value when edited. Evidence fields store
+references, not uploaded files. Each row shows its creator and creation time, plus its
+latest editor and update time when available. The History action opens the record's
+audit trail with 5 rows per page by default and 10 or 20 available; it requires View
+access to Handover & Warranties, not separate Audit Log access.
+
+Access is controlled by the Handover & Warranties project permission, including the
+Global project permission profile and project overrides. **View Handover &
+Warranties** controls access to the module and details; **Add / Edit Handover and
+Warranty Records** independently controls changes when View is enabled. Download
+Report is separate and prints the current filtered tab. Records and report requests are
+audited. Existing profiles are not automatically granted this module except the
+initial global administrator during migration; an administrator must grant other
+users access. Archived projects are read-only and must be unarchived for changes.
+Handover acceptance does not automatically archive a project or close issues.
 
 ## Procurement
 

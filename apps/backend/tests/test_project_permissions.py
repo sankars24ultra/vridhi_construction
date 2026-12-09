@@ -25,6 +25,17 @@ def test_write_action_mapping_covers_requested_module_actions():
 
 def test_write_action_mapping_fails_closed_for_unlisted_action():
     assert project_write_action("overview", "POST", "/api/v1/projects/id/unlisted-action") is None
+    assert project_write_action("handover", "POST", "/api/v1/projects/id/handover/checklist") == "manage_handover"
+    assert project_write_action("handover", "DELETE", "/api/v1/projects/id/handover/checklist/id") is None
+
+
+def test_handover_global_permission_respects_project_overrides():
+    allow = {"access": "allow", "write": {"mode": "all"}}
+    block = {"access": "block", "write": {"mode": "partial"}}
+    user = SimpleNamespace(global_access=True, global_permissions={"handover": allow})
+    assert project_permission_profiles(user, SimpleNamespace(permissions={"handover": None}))["handover"] == allow
+    assert project_permission_profiles(user, SimpleNamespace(permissions={"handover": block}))["handover"] == block
+    assert "handover" not in project_permission_profiles(SimpleNamespace(global_access=False, global_permissions={}), None)
 
 
 def test_diary_permission_inherits_legacy_overview_and_respects_explicit_block():

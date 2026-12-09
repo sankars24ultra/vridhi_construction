@@ -11,6 +11,7 @@ from app.api.routes.admin import router as admin_router
 from app.api.routes.audit import router as audit_router
 from app.api.routes.backup import maintenance, router as backup_router, scheduler_loop
 from app.api.routes.cashbook import router as cashbook_router
+from app.api.routes.handover import router as handover_router
 from app.api.routes.labor import router as labor_router
 from app.api.routes.operations import router as operations_router
 from app.api.routes.procurement import router as procurement_router
@@ -88,6 +89,7 @@ async def log_requests(request: Request, call_next):
 
 app.include_router(system_router)
 app.include_router(projects_router)
+app.include_router(handover_router)
 app.include_router(procurement_router)
 app.include_router(operations_router)
 app.include_router(labor_router)

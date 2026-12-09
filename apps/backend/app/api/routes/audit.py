@@ -16,11 +16,11 @@ from app.security import current_user, require_csrf, require_permission, require
 from app.services.common import add_audit
 
 router = APIRouter()
-MODULES = {"overview": "Overview", "site_diary": "Daily site diary", "procurement": "Procurement", "inventory": "Inventory", "cashflow": "Cash flow", "labor": "Labor and Wages", "audit": "Audit Log"}
+MODULES = {"overview": "Overview", "site_diary": "Daily site diary", "handover": "Handover & Warranties", "procurement": "Procurement", "inventory": "Inventory", "cashflow": "Cash flow", "labor": "Labor and Wages", "audit": "Audit Log"}
 
 
 class ActivityCreate(BaseModel):
-    module: Literal["overview", "site_diary", "procurement", "inventory", "cashflow", "labor", "audit"]
+    module: Literal["overview", "site_diary", "handover", "procurement", "inventory", "cashflow", "labor", "audit"]
     activity: Literal["visit", "export"]
 
 

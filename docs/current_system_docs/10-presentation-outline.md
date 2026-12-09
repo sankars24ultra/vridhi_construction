@@ -4,7 +4,7 @@
 
 ## Illustrated edition
 
-The current edition has **99 slides**. Current section locations are:
+The current edition has **107 slides**. Current section locations are:
 
 | Slides | Topic |
 |---|---|
@@ -15,7 +15,9 @@ The current edition has **99 slides**. Current section locations are:
 | 57-74 | Company Cashbook and Company Audit Log |
 | 75-86 | Project Archive |
 | 87-97 | Backup & Restore |
-| 98-99 | Practice checklist and closing |
+| 98-101 | Handover, client acceptance, warranties and permissions |
+| 102-105 | Handover certificates, client acceptance, warranty register and warranty issues |
+| 106-107 | Practice checklist and closing |
 
 The Projects and Overview screenshots are historical interface examples;
 the adjacent new slides describe the current controls and widgets. Existing

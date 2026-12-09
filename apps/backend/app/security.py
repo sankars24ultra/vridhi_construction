@@ -202,7 +202,7 @@ async def require_writable_project(db: AsyncSession, project_id):
 def project_permission_profiles(user: User, membership) -> dict:
     permissions = dict(user.global_permissions or {}) if user.global_access else {}
     if membership and membership.permissions:
-        permissions.update({key: value for key, value in membership.permissions.items() if key != "site_diary" or value is not None})
+        permissions.update({key: value for key, value in membership.permissions.items() if key not in {"site_diary", "handover"} or value is not None})
     if not permissions.get("site_diary") and permissions.get("overview"):
         permissions["site_diary"] = permissions["overview"]
     return permissions
@@ -226,7 +226,7 @@ def require_permission(resource: str, action: str):
             module_permissions = await users_permission_profile(user, db)
         if resource == "audit":
             module_permissions = {"access": "allow", "read": {"export_report": True}} if user.global_access else getattr(user, "audit_permissions", None)
-        if resource != "site_diary" and membership and membership.permissions and resource in membership.permissions:
+        if resource not in {"site_diary", "handover"} and membership and membership.permissions and resource in membership.permissions:
             module_permissions = membership.permissions[resource]
         allowed = bool(module_permissions and module_permissions.get("access") == "allow")
         if allowed and resource == "users" and request.url.path.endswith("/history"):
@@ -258,6 +258,8 @@ def require_permission(resource: str, action: str):
 
 
 def project_write_action(resource: str, method: str, path: str, body: dict | None = None) -> str | None:
+    if resource == "handover" and "/handover/" in path and method in {"POST", "PUT"}:
+        return "manage_handover"
     if resource == "site_diary" and ((path.endswith("/site-diary") and method == "POST") or ("/site-diary/" in path and method in {"PUT", "PATCH"})):
         return "add_site_diary"
     if resource in {"procurement", "labor"} and "/payment-evidence/" in path and method == "POST":
